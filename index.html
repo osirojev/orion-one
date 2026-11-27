@@ -342,6 +342,15 @@ tbody tr.clickable:hover td{background:#F0F7FF}
 .mpill:hover{border-color:var(--accent);color:var(--accent)}
 .mpill.active{background:var(--accent);border-color:var(--accent);color:#fff}
 .pl-hero{text-align:center;padding:18px 16px}
+.pl-heroes{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:18px}
+.pl-two{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:18px}
+@media(max-width:900px){.pl-heroes{grid-template-columns:1fr 1fr}.pl-two{grid-template-columns:1fr}}
+@media(max-width:420px){.pl-heroes{gap:10px}.pl-heroes .pl-hero-val{font-size:20px}}
+.pl-note{font-size:11px;color:var(--text-3);font-weight:400}
+.pl-up{color:var(--green);font-weight:600}.pl-down{color:var(--red);font-weight:600}
+.cost-row.indent-row .cost-label{padding-left:14px;color:var(--text-2)}
+.cost-row.subtotal-row{border-top:1px solid var(--border);margin-top:4px}
+.pl-tfoot td{padding:13px 16px;font-size:13.5px;font-weight:700;border-top:2px solid var(--border)}
 .pl-hero-label{font-size:11px;font-weight:700;color:var(--text-3);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px}
 .pl-hero-val{font-size:26px;font-weight:800;letter-spacing:-1px;line-height:1;font-family:'DM Mono',monospace}
 .pl-hero-val.pos{color:var(--green)}
@@ -4000,9 +4009,36 @@ function renderSold(){
   } else if(sf) sf.innerHTML='';
 }
 
+// ── MONTHLY P&L ──
+// One place that does the month math, used by the month view and the 12-month chart:
+//   Revenue − cost of cars sold (purchase + recon + pack) − consignor payouts = Gross profit on cars
+//   Gross profit − business expenses dated that month (rent, insurance, recurring…) = Net profit
+function plMonthStats(m){
+  const ms=cars.filter(c=>c.status==='Sold'&&c.soldDate&&c.soldDate.startsWith(m));
+  const sum=f=>ms.reduce((s,c)=>s+Number(f(c)||0),0);
+  const rev=sum(c=>c.salePrice), purchase=sum(c=>c.price), recon=sum(expTotal), pack=sum(c=>c.packFee), consign=sum(consignorAmount);
+  const carCost=purchase+recon+pack;
+  const gross=rev-carCost-consign;
+  const reconByCat={};
+  ms.forEach(c=>(c.expenses||[]).forEach(e=>{const k=e.category||'Other';reconByCat[k]=(reconByCat[k]||0)+Number(e.amount||0);}));
+  const biz=bizExps.filter(e=>e.date&&e.date.startsWith(m));
+  const overhead=biz.reduce((s,e)=>s+Number(e.amount||0),0);
+  const overByCat={};
+  biz.forEach(e=>{const k=e.cat||'Other';overByCat[k]=(overByCat[k]||0)+Number(e.amount||0);});
+  const owed=ms.filter(c=>c.dealPayments&&c.dealPayments.length).reduce((s,c)=>s+Math.max(0,dealBalance(c)),0);
+  return {m,ms,n:ms.length,rev,purchase,recon,pack,consign,carCost,gross,overhead,net:gross-overhead,reconByCat,overByCat,nBiz:biz.length,owed,
+    avg:ms.length?gross/ms.length:0, margin:rev?gross/rev*100:null};
+}
+function plMonths(){
+  const set=new Set();
+  cars.forEach(c=>{if(c.status==='Sold'&&c.soldDate)set.add(c.soldDate.slice(0,7));});
+  bizExps.forEach(e=>{if(e.date)set.add(e.date.slice(0,7));});
+  const cur=todayLocal().slice(0,7);
+  return [...set].filter(m=>/^\d{4}-\d{2}$/.test(m)&&m<=cur).sort().reverse();
+}
+function prevMonth(m){const[y,mo]=m.split('-').map(Number);const d=new Date(y,mo-2,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');}
 function renderPL(){
-  const sold=cars.filter(c=>c.status==='Sold'&&c.soldDate);
-  const months=[...new Set(sold.map(c=>c.soldDate.slice(0,7)))].sort().reverse();
+  const months=plMonths();
   if(!months.length){
     $('monthPills').innerHTML='';
     $('plContent').innerHTML=`<div class="card"><div class="empty"><div class="empty-icon">📊</div><div class="empty-title">No data yet</div><div class="empty-sub">Record deals to see monthly P&L reports</div></div></div>`;
@@ -4010,32 +4046,38 @@ function renderPL(){
   }
   if(!plMonth||!months.includes(plMonth))plMonth=months[0];
   $('monthPills').innerHTML=months.map(m=>`<button class="mpill ${m===plMonth?'active':''}" onclick="plMonth='${m}';renderPL()">${fmtMo(m)}</button>`).join('');
-  const ms=sold.filter(c=>c.soldDate.startsWith(plMonth));
-  const rev=ms.reduce((s,c)=>s+Number(c.salePrice||0),0);
-  const costs=ms.reduce((s,c)=>s+allIn(c),0);
-  const net=rev-costs;
-  const byCat={};
-  ms.forEach(c=>(c.expenses||[]).forEach(e=>{byCat[e.category]=(byCat[e.category]||0)+Number(e.amount||0);}));
-  $('plContent').innerHTML=plChartHTML(sold)+`
-    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:18px">
-      <div class="card"><div class="pl-hero"><div class="pl-hero-label">Revenue</div><div class="pl-hero-val" style="color:var(--blue)">${fmtShort(rev)}</div><div class="pl-hero-sub">${ms.length} vehicle${ms.length!==1?'s':''} sold</div></div></div>
-      <div class="card"><div class="pl-hero"><div class="pl-hero-label">Total Costs</div><div class="pl-hero-val" style="color:var(--text-2)">${fmtShort(costs)}</div><div class="pl-hero-sub">purchase + expenses</div></div></div>
-      <div class="card"><div class="pl-hero"><div class="pl-hero-label">Net ${net>=0?'Profit':'Loss'}</div><div class="pl-hero-val ${net>=0?'pos':'neg'}">${net>=0?'+':''}${fmtShort(net)}</div><div class="pl-hero-sub">${net>=0?'Keep it up 🎉':'Review expenses'}</div></div></div>
+  const S=plMonthStats(plMonth), P=plMonthStats(prevMonth(plMonth));
+  const sign=v=>(v>=0?'+':'−')+fmtShort(Math.abs(v));
+  const vsPrev=(P.n||P.nBiz)?`<span class="${S.net>=P.net?'pl-up':'pl-down'}">${S.net>=P.net?'▲':'▼'} ${fmtShort(Math.abs(S.net-P.net))}</span> vs ${fmtMo(P.m).slice(0,3)}`:'';
+  const row=(label,v,cls='',extra='')=>`<div class="cost-row ${cls}"><span class="cost-label">${label}</span><span class="cost-amount"${extra}>${v}</span></div>`;
+  const neg=v=>v?'−'+fmt(v):fmt(0);
+  $('plContent').innerHTML=plChartHTML()+`
+    <div class="pl-heroes">
+      <div class="card"><div class="pl-hero"><div class="pl-hero-label">Revenue</div><div class="pl-hero-val" style="color:var(--blue)">${fmtShort(S.rev)}</div><div class="pl-hero-sub">${S.n} vehicle${S.n!==1?'s':''} sold${S.owed>0?` · <span style="color:var(--gold);font-weight:600">${fmtShort(S.owed)} still owed</span>`:''}</div></div></div>
+      <div class="card"><div class="pl-hero"><div class="pl-hero-label">Gross Profit on Cars</div><div class="pl-hero-val ${S.gross>=0?'pos':'neg'}">${sign(S.gross)}</div><div class="pl-hero-sub">${S.n?`${fmtShort(S.avg)} avg per car${S.margin!==null?` · ${S.margin.toFixed(1)}% margin`:''}`:'no sales this month'}</div></div></div>
+      <div class="card"><div class="pl-hero"><div class="pl-hero-label">Business Expenses</div><div class="pl-hero-val" style="color:var(--text-2)">${fmtShort(S.overhead)}</div><div class="pl-hero-sub">${S.nBiz} item${S.nBiz!==1?'s':''} · rent, fees, recurring</div></div></div>
+      <div class="card"><div class="pl-hero"><div class="pl-hero-label">Net ${S.net>=0?'Profit':'Loss'}</div><div class="pl-hero-val ${S.net>=0?'pos':'neg'}">${sign(S.net)}</div><div class="pl-hero-sub">${vsPrev||'after all expenses'}</div></div></div>
     </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:18px">
-      <div class="card"><div class="card-head"><div class="card-title">Revenue Breakdown</div></div><div style="padding:6px 8px">
-        ${ms.map(c=>`<div class="cost-row clickable" onclick="openVehiclePage('${c.id}','dashboard')"><span class="cost-label">${cname(c)} <span style="color:var(--text-3);font-size:11px">(${c.stock||''})</span></span><span class="cost-amount">${fmt(c.salePrice)}</span></div>`).join('')}
-        <div class="cost-row total-row"><span class="cost-label">Total Revenue</span><span class="cost-amount" style="color:var(--green)">${fmt(rev)}</span></div>
+    <div class="pl-two">
+      <div class="card"><div class="card-head"><div class="card-title">Profit & Loss Statement — ${fmtMo(plMonth)}</div></div><div style="padding:6px 8px">
+        ${row('<strong>Revenue</strong> <span class="pl-note">(vehicle sales)</span>',fmt(S.rev))}
+        ${row('Purchase prices',neg(S.purchase),'indent-row')}
+        ${Object.entries(S.reconByCat).sort((a,b)=>b[1]-a[1]).map(([k,v])=>row(esc(k),neg(v),'indent-row')).join('')}
+        ${S.pack?row('Pack fees',neg(S.pack),'indent-row'):''}
+        ${S.consign?row('Consignor payouts',neg(S.consign),'indent-row'):''}
+        ${row('<strong>Gross profit on cars</strong>',`<strong>${S.gross<0?'−':''}${fmt(Math.abs(S.gross))}</strong>`,'subtotal-row',` style="color:${S.gross>=0?'var(--green)':'var(--red)'}"`)}
+        ${Object.entries(S.overByCat).sort((a,b)=>b[1]-a[1]).map(([k,v])=>row(esc(k),neg(v),'indent-row')).join('')||row('<span class="pl-note">No business expenses this month</span>','—','indent-row')}
+        ${row(`Net ${S.net>=0?'profit':'loss'}`,`${S.net<0?'−':''}${fmt(Math.abs(S.net))}`,'total-row',` style="color:${S.net>=0?'var(--green)':'var(--red)'}"`)}
       </div></div>
-      <div class="card"><div class="card-head"><div class="card-title">Expense Breakdown</div></div><div style="padding:6px 8px">
-        <div class="cost-row"><span class="cost-label">Purchase Prices</span><span class="cost-amount">${fmt(ms.reduce((s,c)=>s+Number(c.price||0),0))}</span></div>
-        ${Object.entries(byCat).map(([k,v])=>`<div class="cost-row"><span class="cost-label">${k}</span><span class="cost-amount">${fmt(v)}</span></div>`).join('')}
-        <div class="cost-row total-row"><span class="cost-label">Total Costs</span><span class="cost-amount" style="color:var(--red)">${fmt(costs)}</span></div>
+      <div class="card"><div class="card-head"><div class="card-title">Revenue Breakdown</div></div><div style="padding:6px 8px">
+        ${S.ms.map(c=>`<div class="cost-row clickable" onclick="openVehiclePage('${c.id}','dashboard')"><span class="cost-label">${esc(cname(c))} <span style="color:var(--text-3);font-size:11px">(${esc(c.stock||'')})</span></span><span class="cost-amount">${fmt(c.salePrice)}</span></div>`).join('')||row('<span class="pl-note">No sales this month</span>','—')}
+        ${row('Total Revenue',fmt(S.rev),'total-row',' style="color:var(--green)"')}
       </div></div>
     </div>
     <div class="card"><div class="card-head"><div class="card-title">Vehicles Sold — ${fmtMo(plMonth)}</div></div>
       <div class="tbl-wrap"><table><thead><tr><th>Stock #</th><th>Vehicle</th><th>Buyer</th><th>All-In Cost</th><th>Sale Price</th><th>Profit / Loss</th></tr></thead>
-      <tbody>${ms.map(c=>{const pr=profit(c);return`<tr class="clickable" onclick="openVehiclePage('${c.id}','dashboard')"><td style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text-3)">${c.stock||'—'}</td><td><strong>${cname(c)}</strong></td><td>${esc(c.buyer||'—')}</td><td>${fmt(allIn(c))}</td><td>${fmt(c.salePrice)}</td><td><span class="badge ${pr>=0?'b-profit':'b-loss'}">${pr>=0?'+':''}${fmt(pr)}</span></td></tr>`;}).join('')||'<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text-3)">No sales this month</td></tr>'}</tbody>
+      <tbody>${S.ms.map(c=>{const pr=profit(c),co=consignorAmount(c);return`<tr class="clickable" onclick="openVehiclePage('${c.id}','dashboard')"><td style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text-3)">${esc(c.stock||'—')}</td><td><strong>${esc(cname(c))}</strong></td><td>${esc(c.buyer||'—')}</td><td>${fmt(allIn(c))}${co?`<div class="pl-note">+ ${fmt(co)} consignor</div>`:''}</td><td>${fmt(c.salePrice)}</td><td><span class="badge ${pr>=0?'b-profit':'b-loss'}">${pr>=0?'+':''}${fmt(pr)}</span></td></tr>`;}).join('')||'<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text-3)">No sales this month</td></tr>'}</tbody>
+      ${S.n?`<tfoot><tr class="pl-tfoot"><td colspan="3">Total · ${S.n} car${S.n!==1?'s':''}</td><td>${fmt(S.carCost+S.consign)}</td><td>${fmt(S.rev)}</td><td><span class="badge ${S.gross>=0?'b-profit':'b-loss'}">${S.gross>=0?'+':''}${fmt(S.gross)}</span></td></tr></tfoot>`:''}
       </table></div>
     </div>`;
 }
@@ -4061,14 +4103,13 @@ function agingAlertHTML(act){
 function showAged(){nav('inventory',$('nb-inventory'));if($('invSort'))$('invSort').value='days';if($('mt-inventory'))mobTabActive($('mt-inventory'));invChipFilter('aged');}
 
 // ── P&L 12-MONTH CHART ──
-function plChartHTML(sold){
+function plChartHTML(){
   const now=new Date(),data=[];
   for(let i=11;i>=0;i--){
     const d=new Date(now.getFullYear(),now.getMonth()-i,1);
     const m=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
-    const ms=sold.filter(c=>c.soldDate.startsWith(m));
-    const rev=ms.reduce((s,c)=>s+Number(c.salePrice||0),0),cost=ms.reduce((s,c)=>s+allIn(c),0);
-    data.push({m,n:ms.length,rev,cost,net:rev-cost});
+    const S=plMonthStats(m);
+    data.push({m,n:S.n,nBiz:S.nBiz,rev:S.rev,gross:S.gross,overhead:S.overhead,net:S.net});
   }
   window.__plData=data;
   const W=window.innerWidth<600?360:760,H=window.innerWidth<600?190:210,pL=W<500?40:52,pR=8,pT=18,pB=26;
@@ -4089,23 +4130,23 @@ function plChartHTML(sold){
         ?`<path d="M${x},${y0}V${y1+r}Q${x},${y1} ${x+r},${y1}H${x+bw-r}Q${x+bw},${y1} ${x+bw},${y1+r}V${y0}Z" fill="${fill}"/>`
         :`<path d="M${x},${y0}V${y1-r}Q${x},${y1} ${x+r},${y1}H${x+bw-r}Q${x+bw},${y1} ${x+bw},${y1-r}V${y0}Z" fill="${fill}"/>`;
     }
-    if(sel&&d.n)lab+=`<text x="${x+bw/2}" y="${d.net>=0?y1-6:y1+13}" text-anchor="middle" class="plc-val">${d.net>=0?'+':''}${k(d.net)}</text>`;
+    if(sel&&(d.n||d.nBiz))lab+=`<text x="${x+bw/2}" y="${d.net>=0?y1-6:y1+13}" text-anchor="middle" class="plc-val">${d.net>=0?'+':''}${k(d.net)}</text>`;
     const mo=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+d.m.slice(5)-1];
     lab+=`<text x="${x+bw/2}" y="${H-8}" text-anchor="middle" class="plc-mo${sel?' sel':''}">${W<500?mo[0]:mo}</text>`;
     hit+=`<rect class="plc-hit" x="${pL+band*i}" y="${pT-8}" width="${band}" height="${H-pT-pB+8}" onmouseenter="plTip(${i},event)" onmousemove="plTip(${i},event)" onmouseleave="plTipHide()" onclick="plPick(${i})"/>`;
   });
   const best=[...data].sort((a,b)=>b.net-a.net)[0];
-  return`<div class="card plc-card"><div class="card-head"><div><div class="card-title"><span class="ic ic-trend"></span>Net profit by month</div><div class="card-sub">Last 12 months · ${fmtShort(data.reduce((s,d)=>s+d.net,0))} total · click a month for details</div></div></div>
+  return`<div class="card plc-card"><div class="card-head"><div><div class="card-title"><span class="ic ic-trend"></span>Net profit by month</div><div class="card-sub">Last 12 months · ${fmtShort(data.reduce((s,d)=>s+d.net,0))} total after business expenses · click a month for details</div></div></div>
     <div class="plc-wrap"><svg viewBox="0 0 ${W} ${H}" class="plc-svg" role="img" aria-label="Net profit by month for the last 12 months. Best month ${fmtMo(best.m)} at ${fmtShort(best.net)}.">${g}${bars}${lab}${hit}</svg><div class="plc-tip" id="plcTip"></div></div></div>`;
 }
 function plTip(i,e){
   const d=window.__plData[i],t=$('plcTip');if(!t)return;
-  t.innerHTML=`<div class="plc-tip-mo">${fmtMo(d.m)}</div><div>${d.n} car${d.n!==1?'s':''} sold</div><div>Revenue ${fmtShort(d.rev)}</div><div>Costs ${fmtShort(d.cost)}</div><div><b>Net ${d.net>=0?'+':''}${fmtShort(d.net)}</b></div>`;
+  t.innerHTML=`<div class="plc-tip-mo">${fmtMo(d.m)}</div><div>${d.n} car${d.n!==1?'s':''} sold</div><div>Revenue ${fmtShort(d.rev)}</div><div>Gross profit ${d.gross>=0?'+':''}${fmtShort(d.gross)}</div><div>Business exp. ${fmtShort(d.overhead)}</div><div><b>Net ${d.net>=0?'+':''}${fmtShort(d.net)}</b></div>`;
   const r=t.parentElement.getBoundingClientRect();let x=e.clientX-r.left+14;if(x>r.width-160)x=e.clientX-r.left-160;
   t.style.left=x+'px';t.style.top=Math.max(0,e.clientY-r.top-20)+'px';t.style.display='block';
 }
 function plTipHide(){const t=$('plcTip');if(t)t.style.display='none';}
-function plPick(i){const d=window.__plData[i];if(!d||!d.n)return;plMonth=d.m;renderPL();}
+function plPick(i){const d=window.__plData[i];if(!d||!(d.n||d.nBiz))return;plMonth=d.m;renderPL();}
 
 function fmtMo(m){const[y,mo]=m.split('-');return['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][parseInt(mo)-1]+' '+y;}
 
