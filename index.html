@@ -1783,9 +1783,17 @@ function allIn(c){return Number(c.price||0)+expTotal(c)+Number(c.packFee||0);}
 function invType(c){return c.source==='Consignment'||c.purchaseType==='Consignment'?'consign':c.purchaseType==='Floored'?'floor':'cash';}
 // Money split of in-stock cars by type. owedFlat = flat consignor fees already known;
 // pctOrSplit = consignment cars whose payout depends on the sale price (% or 50/50)
+// Consignment cars: the consignor (Auto Heaven) paid the purchase price and the ACV transportation fee
+// on the bill of sale. Every other expense is Orion One's money, paid back before the 50/50 split.
+function isConsignorExp(e){return e.paidBy==='consignor'||(e.paidBy!=='orion'&&e.category==='Transport / Towing'&&String(e.desc||'').trim().toLowerCase()==='transportation fee');}
+function consignorPaid(c){
+  if(invType(c)!=='consign'&&c.dealPayment!=='Consignment')return 0;
+  return Number(c.price||0)+(c.expenses||[]).filter(isConsignorExp).reduce((s,e)=>s+Number(e.amount||0),0);
+}
+function orionMoney(c){return allIn(c)-consignorPaid(c);}
 function invSplit(list){
-  const r={cash:{n:0,val:0},consign:{n:0,val:0,owedFlat:0,pctOrSplit:0},floor:{n:0,val:0}};
-  list.forEach(c=>{const t=invType(c),b=r[t];b.n++;b.val+=allIn(c);
+  const r={cash:{n:0,val:0},consign:{n:0,val:0,theirs:0,owedFlat:0,pctOrSplit:0},floor:{n:0,val:0}};
+  list.forEach(c=>{const t=invType(c),b=r[t];b.n++;b.val+=orionMoney(c);if(t==='consign')b.theirs+=consignorPaid(c);
     if(t==='consign'){if(c.consignorFeeType==='pct'||c.consignorFeeType==='split')b.pctOrSplit++;else b.owedFlat+=Number(c.consignorFeeValue||0);}});
   return r;
 }
@@ -2870,7 +2878,8 @@ function calcProfit(){
     ${terms?`<div class="pbar-cell"><div class="pbar-label">Consignor${terms.consignorFeeType==='split'?' 50%':''}</div><div class="pbar-val" style="color:var(--red)">−${fmtShort(payout)}</div></div>`:''}
     <div class="pbar-cell"><div class="pbar-label">${terms?'Your ':''}${pr>=0?'Profit':'Loss'}</div><div class="pbar-val" style="color:${col}">${pr>=0?'+':''}${fmtShort(pr)}</div></div>
     <div class="pbar-cell"><div class="pbar-label">Margin</div><div class="pbar-val" style="color:${col}">${margin}%</div></div>
-  </div>`;
+  </div>${terms?(()=>{const theirs=consignorPaid({...c,dealPayment:'Consignment'}),mine=tc-theirs,who=esc(c.consignorName||c.sourceName||'consignor');
+    return`<div class="pl-note" style="margin-top:8px;line-height:1.5">Pay ${who}: ${fmt(theirs)} back (purchase${theirs>Number(c.price||0)?' + ACV transport':''}) + ${fmt(payout)} share = <b>${fmt(theirs+payout)}</b><br>Orion One keeps: ${fmt(mine)} expenses back + ${fmt(pr)} profit = <b>${fmt(mine+pr)}</b></div>`;})():''}`;
 }
 
 function confirmDeal(){
@@ -3914,7 +3923,7 @@ function exportCSV(){
 
 function renderDash(){
   const act=cars.filter(c=>c.status!=='Sold'),sold=cars.filter(c=>c.status==='Sold');
-  const invVal=act.reduce((s,c)=>s+allIn(c),0);
+  const invVal=act.reduce((s,c)=>s+orionMoney(c),0);
   const totSales=sold.reduce((s,c)=>s+Number(c.salePrice||0),0);
   const netProfit=sold.reduce((s,c)=>s+profit(c),0);
   // Avg days in stock for sold vehicles
@@ -3939,7 +3948,7 @@ function renderDash(){
   const hasOutstanding=sold.some(c=>c.dealPayments&&c.dealPayments.length&&dealBalance(c)>0);
   $('dashStats').innerHTML=`
     <div class="stat-card" style="--stat-accent:var(--blue);cursor:pointer" onclick="nav('inventory',$('nb-inventory'))"><div class="stat-icon" style="background:var(--blue-bg);color:var(--blue)"><span class="ic ic-car"></span></div><div class="stat-label">In Stock</div><div class="stat-value">${act.length}</div><div class="stat-meta">vehicles active</div></div>
-    <div class="stat-card" style="--stat-accent:var(--gold);cursor:pointer" onclick="nav('inventory',$('nb-inventory'))"><div class="stat-icon" style="background:var(--gold-bg);color:var(--gold)"><span class="ic ic-briefcase"></span></div><div class="stat-label">Inventory Value</div><div class="stat-value">${fmtShort(invVal)}</div><div class="stat-meta">total all-in cost</div>${(()=>{const sp=invSplit(act);return`<div class="inv-split" onclick="event.stopPropagation()"><button class="inv-split-row" onclick="nav('inventory',$('nb-inventory'));if($('mt-inventory'))mobTabActive($('mt-inventory'));invChipFilter('cash')"><span>💵 Cash · ${sp.cash.n}</span><b>${fmtShort(sp.cash.val)}</b></button><button class="inv-split-row" onclick="nav('inventory',$('nb-inventory'));if($('mt-inventory'))mobTabActive($('mt-inventory'));invChipFilter('consign')"><span>🤝 Consign · ${sp.consign.n}</span><b>${fmtShort(sp.consign.val)}</b></button>${sp.floor.n?`<button class="inv-split-row" onclick="nav('inventory',$('nb-inventory'));if($('mt-inventory'))mobTabActive($('mt-inventory'));invChipFilter('floor')"><span>📋 Floored · ${sp.floor.n}</span><b>${fmtShort(sp.floor.val)}</b></button>`:''}</div>`;})()}</div>
+    <div class="stat-card" style="--stat-accent:var(--gold);cursor:pointer" onclick="nav('inventory',$('nb-inventory'))"><div class="stat-icon" style="background:var(--gold-bg);color:var(--gold)"><span class="ic ic-briefcase"></span></div><div class="stat-label">Inventory Value</div><div class="stat-value">${fmtShort(invVal)}</div><div class="stat-meta">Orion One's money in stock</div>${(()=>{const sp=invSplit(act);return`<div class="inv-split" onclick="event.stopPropagation()"><button class="inv-split-row" onclick="nav('inventory',$('nb-inventory'));if($('mt-inventory'))mobTabActive($('mt-inventory'));invChipFilter('cash')"><span>💵 Cash · ${sp.cash.n}</span><b>${fmtShort(sp.cash.val)}</b></button><button class="inv-split-row" onclick="nav('inventory',$('nb-inventory'));if($('mt-inventory'))mobTabActive($('mt-inventory'));invChipFilter('consign')"><span>🤝 Consign · ${sp.consign.n}</span><b>${fmtShort(sp.consign.val)}</b></button>${sp.floor.n?`<button class="inv-split-row" onclick="nav('inventory',$('nb-inventory'));if($('mt-inventory'))mobTabActive($('mt-inventory'));invChipFilter('floor')"><span>📋 Floored · ${sp.floor.n}</span><b>${fmtShort(sp.floor.val)}</b></button>`:''}</div>`;})()}</div>
     ${(()=>{const M=plMonthStats(todayLocal().slice(0,7)),mo=fmtMo(M.m).slice(0,3),c=M.net>=0?'var(--green)':'var(--red)',cb=M.net>=0?'var(--green-bg)':'var(--red-bg)';
       return`<div class="stat-card" style="--stat-accent:${c};cursor:pointer" onclick="plMonth='${M.m}';nav('pl',$('nb-pl'))" title="Open this month's P&L"><div class="stat-icon" style="background:${cb};color:${c}"><span class="ic ic-trend"></span></div><div class="stat-label">Net Profit · ${mo}</div><div class="stat-value" style="color:${c}">${M.net>=0?'+':'−'}${fmtShort(Math.abs(M.net))}</div><div class="stat-meta">${M.n} sold · after ${fmtShort(M.overhead)} business exp.</div></div>`;})()}
     <div class="stat-card" style="--stat-accent:${netProfit>=0?'var(--green)':'var(--red)'};cursor:pointer" onclick="nav('sold',$('nb-sold'))" title="Profit on every car sold, before business expenses"><div class="stat-icon" style="background:${netProfit>=0?'var(--green-bg)':'var(--red-bg)'};color:${netProfit>=0?'var(--green)':'var(--red)'}"><span class="ic ic-dollar"></span></div><div class="stat-label">Profit on Cars · All Time</div><div class="stat-value" style="color:${netProfit>=0?'var(--green)':'var(--red)'}">${netProfit>=0?'+':'−'}${fmtShort(Math.abs(netProfit))}</div><div class="stat-meta">${hasOutstanding?`<span style="color:var(--gold);font-weight:600">${fmt(outstandingBal)} still owed</span>`:`${sold.length} sold · ${fmtShort(totSales)} revenue`}</div></div>`;
@@ -3989,10 +3998,11 @@ function renderInventory(){
   else if(sort==='price_desc')list.sort((a,b)=>allIn(b)-allIn(a));
   else if(sort==='price_asc')list.sort((a,b)=>allIn(a)-allIn(b));
   else if(sort==='az')list.sort((a,b)=>cname(a).localeCompare(cname(b)));
-  const totalValue=list.reduce((s,c)=>s+allIn(c),0);
-  $('invSub').textContent=`${list.length} vehicle${list.length!==1?'s':''} in stock${list.length?'  ·  All-In: '+fmt(totalValue):''}`;
+  const totalValue=list.reduce((s,c)=>s+allIn(c),0), orionValue=list.reduce((s,c)=>s+orionMoney(c),0);
+  $('invSub').textContent=`${list.length} vehicle${list.length!==1?'s':''} in stock${list.length?'  ·  All-In: '+fmt(totalValue):''}${orionValue!==totalValue?'  ·  Orion One\'s money: '+fmt(orionValue):''}`;
   if(chip==='consign'&&sp.consign.n){
     const parts=[];
+    if(sp.consign.theirs)parts.push(fmt(sp.consign.theirs)+' is the consignor\'s (purchase + ACV transport)');
     if(sp.consign.owedFlat)parts.push(fmt(sp.consign.owedFlat)+' owed to consignors when sold');
     if(sp.consign.pctOrSplit)parts.push(sp.consign.pctOrSplit+' paid by % or 50/50 at sale');
     if(parts.length)$('invSub').textContent+='  ·  '+parts.join('  ·  ');
