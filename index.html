@@ -263,7 +263,16 @@ tbody tr.clickable:hover td{background:#F0F7FF}
 .photo-thumb:hover img{transform:scale(1.05)}
 .photo-thumb-del{position:absolute;top:4px;right:4px;width:20px;height:20px;border-radius:50%;background:rgba(0,0,0,.65);border:none;color:#fff;font-size:11px;cursor:pointer;display:grid;place-items:center;opacity:0;transition:opacity .15s}
 .photo-thumb:hover .photo-thumb-del{opacity:1}
-.photo-thumb.primary::after{content:'★';position:absolute;bottom:4px;left:5px;font-size:11px;color:#fbbf24;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+.photo-thumb.primary{border-color:#fbbf24;box-shadow:0 0 0 1px #fbbf24}
+.photo-thumb{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.photo-cover-tag{position:absolute;bottom:4px;left:4px;padding:1px 6px;border-radius:4px;background:#fbbf24;color:#1a1a1a;font-size:10px;font-weight:700;pointer-events:none}
+.photo-thumb-cover{position:absolute;bottom:4px;left:4px;width:22px;height:22px;border-radius:50%;background:rgba(0,0,0,.65);border:none;color:#fbbf24;font-size:12px;cursor:pointer;display:grid;place-items:center;opacity:0;transition:opacity .15s}
+.photo-thumb:hover .photo-thumb-cover{opacity:1}
+@media (hover:none){.photo-thumb-del,.photo-thumb-cover{opacity:1}}
+.photo-hint{font-size:11px;color:var(--text-3);margin-top:8px}
+.photo-dragging{opacity:.35}
+.photo-drop-target{outline:2px dashed #fbbf24;outline-offset:2px}
+.photo-ghost{position:fixed;z-index:10000;pointer-events:none;opacity:.9;transform:scale(1.06);box-shadow:0 8px 24px rgba(0,0,0,.35);margin:0}
 /* Inventory card photo */
 .vcard-photo{width:100%;height:160px;object-fit:cover;border-radius:6px;margin-bottom:12px;display:block;border:1px solid var(--border)}
 .vcard-no-photo{width:100%;height:110px;background:linear-gradient(135deg,#f4f3ef,#e5e3dd);border-radius:6px;margin-bottom:12px;display:flex;align-items:center;justify-content:center;font-size:28px;opacity:.4;border:1px solid var(--border)}
@@ -1332,6 +1341,7 @@ tfoot tr:hover td{background:#f0f7ff}
           <div class="photo-upload-label">Click to upload or drag & drop</div>
           <div class="photo-upload-sub">JPG, PNG, WEBP — max 5MB each</div>
         </div>
+        <div class="photo-hint" id="photoHint" style="display:none">Drag photos to reorder (on phone: press &amp; hold, then drag) · ★ makes a photo the cover</div>
         <div class="photo-thumbs" id="photoThumbs"></div>
       </div>
     </div>
@@ -1525,7 +1535,7 @@ const _supa = supabase.createClient(SUPA_URL, SUPA_KEY, {
     detectSessionInUrl: true,
     persistSession: true,
     storageKey: 'orion-one-auth',
-    flowType: 'implicit'
+    flowType: 'pkce'
   }
 });
 
@@ -1564,17 +1574,29 @@ function syncStart(){$('syncBar').style.display='block';}
 function syncEnd(){$('syncBar').style.display='none';}
 
 // ── CLOUD SAVE ──
+// Only records that changed since the last load/save are uploaded, so two devices editing
+// different cars no longer overwrite each other. `synced` holds the last-synced JSON per record id.
+const synced = { cars:new Map(), biz_exps:new Map(), recurring_exps:new Map() };
+function snapshot(table, list){ synced[table] = new Map(list.map(r=>[r.id, JSON.stringify(r)])); }
+function changedRows(table, list){
+  const out = [];
+  for(const r of list){ const j = JSON.stringify(r); if(synced[table].get(r.id)!==j) out.push({r, j}); }
+  return out;
+}
 async function save(){
   if(!currentUser) return;
+  cars.forEach(stripTags); bizExps.forEach(stripTags); recurringExps.forEach(stripTags);
+  const work = [['cars',cars],['biz_exps',bizExps],['recurring_exps',recurringExps]]
+    .map(([t,list])=>[t, changedRows(t,list)]).filter(([,rows])=>rows.length);
+  if(!work.length) return;
   syncStart();
   try {
-    cars.forEach(stripTags); bizExps.forEach(stripTags); recurringExps.forEach(stripTags);
-    const results = await Promise.all([
-      _supa.from('cars').upsert(cars.map(c=>({id:c.id,user_id:currentUser.id,data:c})),{onConflict:'id'}),
-      _supa.from('biz_exps').upsert(bizExps.map(e=>({id:e.id,user_id:currentUser.id,data:e})),{onConflict:'id'}),
-      _supa.from('recurring_exps').upsert(recurringExps.map(r=>({id:r.id,user_id:currentUser.id,data:r})),{onConflict:'id'})
-    ]);
+    const results = await Promise.all(work.map(([t,rows])=>
+      _supa.from(t).upsert(rows.map(({r})=>({id:r.id,user_id:currentUser.id,data:r})),{onConflict:'id'})
+        .then(res=>{ if(!res.error) rows.forEach(({r,j})=>synced[t].set(r.id,j)); return res; })
+    ));
     // Supabase returns errors instead of throwing — surface them so failed saves are never silent
+    // (failed rows keep their old snapshot, so the next save retries them)
     const bad = results.find(r=>r&&r.error);
     if(bad) throw bad.error;
   } catch(e){ toast('Sync error — check connection','er'); console.error(e); }
@@ -1584,6 +1606,7 @@ async function save(){
 async function deleteFromCloud(table, id){
   if(!currentUser) return;
   const { error } = await _supa.from(table).delete().eq('id', id).eq('user_id', currentUser.id);
+  if(!error && synced[table]) synced[table].delete(id);
   if(error){ toast('Delete failed — check connection','er'); console.error(error); }
 }
 
@@ -1601,6 +1624,7 @@ async function loadData(){
     cars = (carsRes.data||[]).map(r=>stripTags(r.data));
     bizExps = (expRes.data||[]).map(r=>stripTags(r.data));
     recurringExps = (recRes.data||[]).map(r=>stripTags(r.data));
+    snapshot('cars',cars); snapshot('biz_exps',bizExps); snapshot('recurring_exps',recurringExps);
   } catch(e){ toast('Failed to load data','er'); console.error(e); }
   finally{ syncEnd(); }
 }
@@ -3701,10 +3725,12 @@ function photoAdd(files){
 }
 function renderPhotoThumbs(){
   $('photoThumbs').innerHTML=pendingPhotos.map((src,i)=>`
-    <div class="photo-thumb ${i===0?'primary':''}" onclick="openLightboxArr(pendingPhotos,${i})">
-      <img src="${src}" alt="Photo ${i+1}">
+    <div class="photo-thumb ${i===0?'primary':''}" data-i="${i}" onclick="if(!photoJustDragged)openLightboxArr(pendingPhotos,${i})">
+      <img src="${src}" alt="Photo ${i+1}" draggable="false">
+      ${i===0?'<span class="photo-cover-tag">Cover</span>':`<button class="photo-thumb-cover" onclick="event.stopPropagation();movePhoto(${i},0)" title="Make cover photo">★</button>`}
       <button class="photo-thumb-del" onclick="event.stopPropagation();delPhoto(${i})" title="Remove">✕</button>
     </div>`).join('');
+  $('photoHint').style.display=pendingPhotos.length>1?'block':'none';
   // Show count hint
   if(pendingPhotos.length>0){
     $('photoZone').querySelector('.photo-upload-label').textContent=`${pendingPhotos.length}/20 photos added — click to add more`;
@@ -3716,6 +3742,65 @@ function delPhoto(i){
   pendingPhotos.splice(i,1);
   renderPhotoThumbs();
 }
+function movePhoto(from,to){
+  if(from===to||from<0||to<0||from>=pendingPhotos.length||to>=pendingPhotos.length)return;
+  const [p]=pendingPhotos.splice(from,1);
+  pendingPhotos.splice(to,0,p);
+  renderPhotoThumbs();
+}
+
+// ── DRAG TO REORDER PHOTOS (mouse: click-drag · phone: press & hold, then drag) ──
+let photoJustDragged=false;
+(function(){
+  const box=$('photoThumbs');
+  let st=null; // {from, el, ghost, x, y, timer, active, pid}
+  const thumbAt=(x,y)=>{const el=document.elementFromPoint(x,y);return el&&el.closest?el.closest('#photoThumbs .photo-thumb'):null;};
+  function begin(){
+    st.active=true;
+    const r=st.el.getBoundingClientRect();
+    const g=st.el.cloneNode(true);
+    g.classList.add('photo-ghost');
+    Object.assign(g.style,{width:r.width+'px',height:r.height+'px',left:r.left+'px',top:r.top+'px'});
+    st.dx=st.x-r.left; st.dy=st.y-r.top;
+    document.body.appendChild(g); st.ghost=g;
+    st.el.classList.add('photo-dragging');
+    if(navigator.vibrate)try{navigator.vibrate(15);}catch(_){}
+  }
+  function end(){
+    if(!st)return;
+    clearTimeout(st.timer);
+    if(st.ghost)st.ghost.remove();
+    box.querySelectorAll('.photo-drop-target,.photo-dragging').forEach(e=>e.classList.remove('photo-drop-target','photo-dragging'));
+    const s=st; st=null;
+    if(s.active){
+      photoJustDragged=true; setTimeout(()=>photoJustDragged=false,50);
+      if(s.to!=null&&s.to!==s.from)movePhoto(s.from,s.to);
+    }
+  }
+  box.addEventListener('pointerdown',e=>{
+    if(e.button>0||e.target.closest('button'))return;
+    const el=e.target.closest('.photo-thumb'); if(!el)return;
+    st={from:+el.dataset.i,el,x:e.clientX,y:e.clientY,active:false,pid:e.pointerId,touch:e.pointerType!=='mouse'};
+    if(st.touch)st.timer=setTimeout(()=>{if(st&&!st.active)begin();},280);
+  });
+  window.addEventListener('pointermove',e=>{
+    if(!st||e.pointerId!==st.pid)return;
+    const moved=Math.hypot(e.clientX-st.x,e.clientY-st.y);
+    if(!st.active){
+      if(st.touch){ if(moved>8)end(); return; }   // finger moved before hold → it's a scroll
+      if(moved<6)return; begin();
+    }
+    st.ghost.style.left=(e.clientX-st.dx)+'px'; st.ghost.style.top=(e.clientY-st.dy)+'px';
+    const t=thumbAt(e.clientX,e.clientY);
+    box.querySelectorAll('.photo-drop-target').forEach(x=>x.classList.remove('photo-drop-target'));
+    if(t&&t!==st.el){t.classList.add('photo-drop-target');st.to=+t.dataset.i;}else st.to=null;
+  });
+  window.addEventListener('pointerup',e=>{if(st&&e.pointerId===st.pid)end();});
+  window.addEventListener('pointercancel',e=>{if(st&&e.pointerId===st.pid&&!st.active)end();});
+  // While dragging on a phone, stop the page from scrolling
+  box.addEventListener('touchmove',e=>{if(st&&st.active)e.preventDefault();},{passive:false});
+  box.addEventListener('contextmenu',e=>{if(st)e.preventDefault();});
+})();
 
 // ── LIGHTBOX ──
 function openLightboxArr(photos, startIndex){
