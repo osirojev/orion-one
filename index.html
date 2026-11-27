@@ -1413,7 +1413,7 @@ tfoot tr:hover td{background:#f0f7ff}
           </div>
           <div class="frow" id="d_consign_fee_row" style="display:none">
             <div class="fg"><label>Consignor Fee Type</label><select id="d_consign_type" onchange="updateDealConsignLabel()"><option value="flat">Flat Amount Owed</option><option value="pct">% of Sale Price</option><option value="split">50/50 Profit Split</option></select></div>
-            <div class="fg" id="d_consign_fee_wrap"><label id="d_consign_fee_label">Amount Owed to Consignor ($)</label><input id="d_consign_fee" type="number" inputmode="decimal" placeholder="e.g. 500" min="0"></div>
+            <div class="fg" id="d_consign_fee_wrap"><label id="d_consign_fee_label">Amount Owed to Consignor ($)</label><input id="d_consign_fee" type="number" inputmode="decimal" placeholder="e.g. 500" min="0" oninput="calcProfit()"></div>
           </div>
           <div class="frow cols1"><div class="fg"><label>Deal Type</label><select id="d_type"><option>Wholesale</option><option>Retail</option><option>Auction Sale</option><option>Trade</option></select></div></div>
           <div class="frow cols1"><div class="fg">
@@ -2490,12 +2490,14 @@ function updateConsignLabel(){
   }
 }
 function toggleDealConsignFields(){
+  setTimeout(()=>{try{calcProfit();}catch(_){}} ,0);
   const isConsign=$('d_pay').value==='Consignment';
   $('d_consign_row').style.display=isConsign?'':'none';
   $('d_consign_fee_row').style.display=isConsign?'':'none';
   if(isConsign)updateDealConsignLabel();
 }
 function updateDealConsignLabel(){
+  setTimeout(()=>{try{calcProfit();}catch(_){}} ,0);
   const type=$('d_consign_type').value;
   const isSplit=type==='split';
   $('d_consign_fee_wrap').style.display=isSplit?'none':'';
@@ -2855,12 +2857,18 @@ function pickCar(id,el){
 function calcProfit(){
   const c=cars.find(x=>x.id===dealCarId);const sp=parseFloat($('d_price').value)||0;
   if(!c||!sp){$('profitBar').innerHTML='';return;}
-  const tc=allIn(c),pr=sp-tc,margin=sp>0?((pr/sp)*100).toFixed(1):0;
+  // Consignor's share uses the deal's terms when paid as "Consignment", else the terms the car came in with
+  const viaDeal=$('d_pay').value==='Consignment';
+  const terms=viaDeal?{consignorFeeType:$('d_consign_type').value,consignorFeeValue:parseFloat($('d_consign_fee').value)||0}
+    :invType(c)==='consign'?{consignorFeeType:c.consignorFeeType,consignorFeeValue:c.consignorFeeValue}:null;
+  const payout=terms?consignorAmount({...c,...terms,salePrice:sp,dealPayment:'Consignment'}):0;
+  const tc=allIn(c),pr=sp-tc-payout,margin=sp>0?((pr/sp)*100).toFixed(1):0;
   const col=pr>=0?'var(--green)':'var(--red)';
   $('profitBar').innerHTML=`<div class="profit-bar" style="margin-top:12px">
     <div class="pbar-cell"><div class="pbar-label">All-In</div><div class="pbar-val">${fmtShort(tc)}</div></div>
     <div class="pbar-cell"><div class="pbar-label">Sale</div><div class="pbar-val" style="color:var(--blue)">${fmtShort(sp)}</div></div>
-    <div class="pbar-cell"><div class="pbar-label">${pr>=0?'Profit':'Loss'}</div><div class="pbar-val" style="color:${col}">${pr>=0?'+':''}${fmtShort(pr)}</div></div>
+    ${terms?`<div class="pbar-cell"><div class="pbar-label">Consignor${terms.consignorFeeType==='split'?' 50%':''}</div><div class="pbar-val" style="color:var(--red)">−${fmtShort(payout)}</div></div>`:''}
+    <div class="pbar-cell"><div class="pbar-label">${terms?'Your ':''}${pr>=0?'Profit':'Loss'}</div><div class="pbar-val" style="color:${col}">${pr>=0?'+':''}${fmtShort(pr)}</div></div>
     <div class="pbar-cell"><div class="pbar-label">Margin</div><div class="pbar-val" style="color:${col}">${margin}%</div></div>
   </div>`;
 }
@@ -2882,9 +2890,10 @@ function confirmDeal(){
     buyerLicense:$('d_lic').value.trim(),
     buyerAddress:$('d_addr').value.trim(),
     dealPayment:$('d_pay').value,dealType:$('d_type').value,
-    consignorName:$('d_pay').value==='Consignment'?($('d_consign_name').value.trim()||''):'',
-    consignorFeeType:$('d_pay').value==='Consignment'?$('d_consign_type').value:'',
-    consignorFeeValue:$('d_pay').value==='Consignment'?(parseFloat($('d_consign_fee').value)||0):0,
+    // Consignment terms: set in the deal when paid as "Consignment"; otherwise a consignment car keeps the terms it came in with
+    consignorName:$('d_pay').value==='Consignment'?($('d_consign_name').value.trim()||''):(invType(c)==='consign'?(c.consignorName||c.sourceName||''):''),
+    consignorFeeType:$('d_pay').value==='Consignment'?$('d_consign_type').value:(invType(c)==='consign'?(c.consignorFeeType||''):''),
+    consignorFeeValue:$('d_pay').value==='Consignment'?(parseFloat($('d_consign_fee').value)||0):(invType(c)==='consign'?(c.consignorFeeValue||0):0),
     dealNotes:$('d_notes').value.trim(),
     vehicleSoldAs:$('usedBtn')?.classList.contains('active')?'USED':'NEW',
     dealCondition:document.querySelector('.cond-btn.active')?.dataset.cond||'',
