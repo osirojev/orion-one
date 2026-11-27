@@ -342,6 +342,13 @@ tbody tr.clickable:hover td{background:#F0F7FF}
 .mpill:hover{border-color:var(--accent);color:var(--accent)}
 .mpill.active{background:var(--accent);border-color:var(--accent);color:#fff}
 .pl-hero{text-align:center;padding:18px 16px}
+.inv-split{margin-top:10px;padding-top:8px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:2px}
+.inv-split-row{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;background:none;border:0;padding:4px 6px;margin:0 -6px;border-radius:6px;font:inherit;font-size:12px;color:var(--text-2);cursor:pointer;text-align:left;box-sizing:content-box}
+.inv-split-row:hover{background:var(--bg)}
+.inv-split-row span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.inv-split-row b{font-family:'DM Mono',monospace;font-size:12.5px;color:var(--text);white-space:nowrap}
+.chip-amt{margin-left:6px;font-family:'DM Mono',monospace;font-size:11px;font-weight:600;opacity:.85}
+input::placeholder,textarea::placeholder{color:#a8b3c2;font-style:italic;opacity:1}
 .pl-heroes{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:18px}
 .pl-two{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:18px}
 @media(max-width:900px){.pl-heroes{grid-template-columns:1fr 1fr}.pl-two{grid-template-columns:1fr}}
@@ -358,10 +365,14 @@ tbody tr.clickable:hover td{background:#F0F7FF}
 .pl-hero-sub{font-size:12.5px;color:var(--text-3);margin-top:8px}
 
 .toasts{position:fixed;bottom:22px;right:22px;z-index:9999;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+@media(max-width:600px){.toasts{bottom:calc(78px + env(safe-area-inset-bottom));left:12px;right:12px;z-index:10050}.toast{min-width:0}}
 .toast{background:var(--text);color:#fff;padding:11px 16px;border-radius:8px;font-size:13.5px;font-weight:500;box-shadow:var(--shadow-lg);display:flex;align-items:center;gap:9px;min-width:260px;pointer-events:none;animation:toastIn .25s cubic-bezier(.22,.68,.36,1)}
 .toast.ok{background:var(--green)}
 .toast.er{background:var(--red)}
 .toast.info{background:#18181b}
+.toast.undo-toast{pointer-events:auto}
+.undo-btn{margin-left:8px;background:transparent;border:1px solid rgba(255,255,255,.45);color:#fbbf24;font-weight:700;font-size:13px;padding:5px 12px;border-radius:6px;cursor:pointer}
+.undo-btn:hover{background:rgba(255,255,255,.1)}
 @keyframes toastIn{from{opacity:0;transform:translateY(8px) scale(.95)}to{opacity:1;transform:none}}
 
 .confirm-overlay{position:fixed;inset:0;background:rgba(10,10,15,.5);backdrop-filter:blur(4px);z-index:99999;display:flex;align-items:center;justify-content:center;animation:fadeI .15s}
@@ -762,7 +773,20 @@ tfoot tr:hover td{background:#f0f7ff}
   .vcard>.vcard-grid{padding:0;border:0;margin:0;gap:4px 10px}
   .vcard>.vcard-grid .vcard-item:nth-child(-n+2){display:none}
   .vcard>.vcard-grid .vcard-item span{font-size:13px}
-  .vcard>.vcard-top,.vcard>.vcard-recon,.vcard>.vcard-actions,.vcard>div[style*="margin-bottom:10px"]{display:none}
+  .vcard>.vcard-top,.vcard>.vcard-recon,.vcard>div[style*="margin-bottom:10px"]{display:none}
+  .vcard>.vcard-actions{grid-column:1/-1;margin-top:10px;display:flex}
+  .vcard>.vcard-actions .btn-ghost{display:none}
+  .vcard>.vcard-actions .btn-green{flex:1;justify-content:center;padding:9px 12px;font-size:13px}
+  .vcard-stock-m{display:inline-block;margin-left:6px;font-family:'DM Mono',monospace;font-size:10px;font-weight:500;color:var(--text-3);background:var(--bg);padding:1px 5px;border-radius:4px;vertical-align:2px}
+  .vcard-stock-m:empty{display:none}
+}
+.vcard-stock-m{display:none}
+@media(max-width:600px){.vcard-stock-m{display:inline-block}}
+/* tablet / half-screen: let header buttons wrap instead of running off screen */
+@media(min-width:601px) and (max-width:1180px){
+  .page-header{flex-wrap:wrap;row-gap:10px}
+  .ph-actions{flex-wrap:wrap;justify-content:flex-end}
+  .ph-actions .toolbar{flex-wrap:wrap}
 }
 .ic{display:inline-block;width:1.1em;height:1.1em;flex-shrink:0;vertical-align:-.18em;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
 .ic-car{--i:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2%22/%3E%3Ccircle cx=%227%22 cy=%2217%22 r=%222%22/%3E%3Cpath d=%22M9 17h6%22/%3E%3Ccircle cx=%2217%22 cy=%2217%22 r=%222%22/%3E%3C/svg%3E")}
@@ -1150,7 +1174,7 @@ tfoot tr:hover td{background:#f0f7ff}
             <option>Other</option>
           </select>
         </div>
-        <div class="fg"><label>Amount ($) *</label><input id="be_amt" type="number" placeholder="0.00" min="0" step="0.01"></div>
+        <div class="fg"><label>Amount ($) *</label><input id="be_amt" type="number" inputmode="decimal" placeholder="0.00" min="0" step="0.01"></div>
       </div>
       <div class="frow">
         <div class="fg"><label>Date *</label><input id="be_date" type="date"></div>
@@ -1208,7 +1232,7 @@ tfoot tr:hover td{background:#f0f7ff}
             <option>Licensing / Fees</option><option>Equipment</option><option>Other</option>
           </select>
         </div>
-        <div class="fg"><label>Amount ($) *</label><input id="re_amt" type="number" placeholder="0.00" min="0" step="0.01"></div>
+        <div class="fg"><label>Amount ($) *</label><input id="re_amt" type="number" inputmode="decimal" placeholder="0.00" min="0" step="0.01"></div>
       </div>
       <div class="frow">
         <div class="fg"><label>Day of Month *</label>
@@ -1265,7 +1289,7 @@ tfoot tr:hover td{background:#f0f7ff}
           <div class="fg">
             <label>VIN <span>⚡ auto-decodes at 17 chars</span></label>
             <div class="vin-field">
-              <input id="f_vin" maxlength="17" oninput="onVin(this)" placeholder="Enter 17-character VIN" autocomplete="off" style="padding-right:70px">
+              <input id="f_vin" maxlength="17" oninput="onVin(this)" placeholder="Enter 17-character VIN" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" style="padding-right:70px">
               <button class="vin-scan-btn" onclick="openVinScanner()" title="Scan VIN barcode">📷</button>
               <span class="vin-counter" id="vinCtr">0/17</span>
             </div>
@@ -1274,13 +1298,13 @@ tfoot tr:hover td{background:#f0f7ff}
           <div class="fg"><label>Stock # <span>auto-gen if blank</span></label><input id="f_stock" placeholder="e.g. OS4F2CU9"></div>
         </div>
         <div class="frow cols3">
-          <div class="fg"><label>Year</label><input id="f_year" type="number" placeholder="2022" min="1990" max="2030"></div>
-          <div class="fg"><label>Make</label><input id="f_make" placeholder="Toyota"></div>
-          <div class="fg"><label>Model</label><input id="f_model" placeholder="Camry"></div>
+          <div class="fg"><label>Year</label><input id="f_year" type="number" inputmode="numeric" placeholder="e.g. 2022" min="1990" max="2030"></div>
+          <div class="fg"><label>Make</label><input id="f_make" placeholder="e.g. Toyota" autocapitalize="words"></div>
+          <div class="fg"><label>Model</label><input id="f_model" placeholder="e.g. Camry" autocapitalize="words"></div>
         </div>
         <div class="frow">
-          <div class="fg"><label>Color</label><input id="f_color" placeholder="Silver"></div>
-          <div class="fg"><label>Mileage</label><input id="f_mileage" type="number" placeholder="45000"></div>
+          <div class="fg"><label>Color</label><input id="f_color" placeholder="e.g. Silver" autocapitalize="words"></div>
+          <div class="fg"><label>Mileage</label><input id="f_mileage" type="number" inputmode="numeric" placeholder="e.g. 45000"></div>
         </div>
       </div>
       <div class="fs">
@@ -1310,7 +1334,7 @@ tfoot tr:hover td{background:#f0f7ff}
           </div>
           <div class="fg" id="f_consign_fee_wrap">
             <label id="f_consign_fee_label">Amount Owed to Consignor ($)</label>
-            <input id="f_consign_fee" type="number" placeholder="e.g. 500" min="0">
+            <input id="f_consign_fee" type="number" inputmode="decimal" placeholder="e.g. 500" min="0">
           </div>
         </div>
         <!-- Purchase Type — hidden for Consignment (handled by Source) -->
@@ -1324,10 +1348,10 @@ tfoot tr:hover td{background:#f0f7ff}
         </div>
         <div class="frow">
           <div class="fg"><label>Purchase Date</label><input id="f_date" type="date"></div>
-          <div class="fg"><label>Purchase Price ($)</label><input id="f_price" type="number" placeholder="8500"></div>
+          <div class="fg"><label>Purchase Price ($)</label><input id="f_price" type="number" inputmode="decimal" placeholder="e.g. 8500"></div>
         </div>
         <div class="frow">
-          <div class="fg"><label>Pack Fee ($) <span style="font-weight:400;color:var(--text-3)">per-vehicle overhead</span></label><input id="f_pack" type="number" placeholder="0" min="0"></div>
+          <div class="fg"><label>Pack Fee ($) <span style="font-weight:400;color:var(--text-3)">per-vehicle overhead</span></label><input id="f_pack" type="number" inputmode="decimal" placeholder="0" min="0"></div>
         </div>
         <div class="frow cols1">
           <div class="fg"><label>Notes / Condition</label><textarea id="f_notes" placeholder="Condition, repairs needed, anything worth remembering..."></textarea></div>
@@ -1378,7 +1402,7 @@ tfoot tr:hover td{background:#f0f7ff}
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
         <div class="fs">
           <div class="fs-title"><span class="ic ic-cash"></span>Deal Details</div>
-          <div class="frow cols1"><div class="fg"><label>Sale Price ($)</label><input id="d_price" type="number" placeholder="15000" oninput="calcProfit()"></div></div>
+          <div class="frow cols1"><div class="fg"><label>Sale Price ($)</label><input id="d_price" type="number" inputmode="decimal" placeholder="e.g. 15000" oninput="calcProfit()"></div></div>
           <div class="frow">
             <div class="fg"><label>Date of Sale</label><input id="d_date" type="date"></div>
             <div class="fg"><label>Payment Method</label><select id="d_pay" onchange="toggleDealConsignFields()"><option>Check</option><option>Wire Transfer</option><option>Cash</option><option>Dealer Trade</option><option>Floorplan</option><option>Consignment</option><option>Other</option></select></div>
@@ -1389,7 +1413,7 @@ tfoot tr:hover td{background:#f0f7ff}
           </div>
           <div class="frow" id="d_consign_fee_row" style="display:none">
             <div class="fg"><label>Consignor Fee Type</label><select id="d_consign_type" onchange="updateDealConsignLabel()"><option value="flat">Flat Amount Owed</option><option value="pct">% of Sale Price</option><option value="split">50/50 Profit Split</option></select></div>
-            <div class="fg" id="d_consign_fee_wrap"><label id="d_consign_fee_label">Amount Owed to Consignor ($)</label><input id="d_consign_fee" type="number" placeholder="e.g. 500" min="0"></div>
+            <div class="fg" id="d_consign_fee_wrap"><label id="d_consign_fee_label">Amount Owed to Consignor ($)</label><input id="d_consign_fee" type="number" inputmode="decimal" placeholder="e.g. 500" min="0"></div>
           </div>
           <div class="frow cols1"><div class="fg"><label>Deal Type</label><select id="d_type"><option>Wholesale</option><option>Retail</option><option>Auction Sale</option><option>Trade</option></select></div></div>
           <div class="frow cols1"><div class="fg">
@@ -1416,15 +1440,15 @@ tfoot tr:hover td{background:#f0f7ff}
             <input id="buyerSearch" placeholder="Search saved buyers or type new name..." autocomplete="off" oninput="filterBuyers(this.value)" onfocus="openBuyerDD()" onblur="setTimeout(closeBuyerDD,180)">
             <div class="buyer-dropdown" id="buyerDD"></div>
           </div>
-          <div class="frow cols1"><div class="fg"><label>Dealership / Buyer Name *</label><input id="d_buyer" placeholder="ABC Motors LLC"></div></div>
-          <div class="frow cols1"><div class="fg"><label>Contact Person</label><input id="d_contact" placeholder="John Smith"></div></div>
+          <div class="frow cols1"><div class="fg"><label>Dealership / Buyer Name *</label><input id="d_buyer" placeholder="e.g. ABC Motors LLC" autocapitalize="words"></div></div>
+          <div class="frow cols1"><div class="fg"><label>Contact Person</label><input id="d_contact" placeholder="e.g. John Smith" autocapitalize="words"></div></div>
           <div class="frow">
-            <div class="fg"><label>Phone</label><input id="d_phone" type="tel" placeholder="(555) 000-0000"></div>
-            <div class="fg"><label>Email</label><input id="d_email" type="email" placeholder="buyer@dealer.com"></div>
+            <div class="fg"><label>Phone</label><input id="d_phone" type="tel" placeholder="e.g. (555) 000-0000" autocomplete="off"></div>
+            <div class="fg"><label>Email</label><input id="d_email" type="email" placeholder="e.g. buyer@dealer.com" autocapitalize="off"></div>
           </div>
           <div class="frow">
-            <div class="fg"><label>Dealer License #</label><input id="d_lic" placeholder="DLR-123456"></div>
-            <div class="fg"><label>Address</label><input id="d_addr" placeholder="City, State"></div>
+            <div class="fg"><label>Dealer License #</label><input id="d_lic" placeholder="e.g. DLR-123456" autocapitalize="characters"></div>
+            <div class="fg"><label>Address</label><input id="d_addr" placeholder="e.g. City, State"></div>
           </div>
           <div class="frow cols1"><div class="fg"><label>Deal Notes</label><textarea id="d_notes" placeholder="Any notes, conditions, fees..."></textarea></div></div>
         </div>
@@ -1438,7 +1462,7 @@ tfoot tr:hover td{background:#f0f7ff}
         <div id="dealPaymentsList" style="margin-bottom:10px"></div>
         <div class="frow" style="align-items:flex-end">
           <div class="fg"><label>Date</label><input id="dp_date" type="date"></div>
-          <div class="fg"><label>Amount ($)</label><input id="dp_amt" type="number" placeholder="0.00" min="0" onkeydown="if(event.key==='Enter')addDealPayment()"></div>
+          <div class="fg"><label>Amount ($)</label><input id="dp_amt" type="number" inputmode="decimal" placeholder="0.00" min="0" onkeydown="if(event.key==='Enter')addDealPayment()"></div>
           <div class="fg"><label>Method</label><select id="dp_method"><option>Check</option><option>Wire Transfer</option><option>Cash</option><option>ACH</option><option>Other</option></select></div>
           <div class="fg" style="max-width:80px"><label>&nbsp;</label><button class="btn btn-dark btn-sm" style="width:100%" onclick="addDealPayment()">+ Add</button></div>
         </div>
@@ -1755,6 +1779,16 @@ function fmt(n){return '$'+Number(n||0).toLocaleString('en-US',{minimumFractionD
 function fmtShort(n){return '$'+Math.round(Number(n||0)).toLocaleString('en-US');}
 function expTotal(c){return(c.expenses||[]).reduce((s,e)=>s+Number(e.amount||0),0);}
 function allIn(c){return Number(c.price||0)+expTotal(c)+Number(c.packFee||0);}
+// How a car in stock is paid for: 'consign' (consignor's car), 'floor' (floor plan), else 'cash'
+function invType(c){return c.source==='Consignment'||c.purchaseType==='Consignment'?'consign':c.purchaseType==='Floored'?'floor':'cash';}
+// Money split of in-stock cars by type. owedFlat = flat consignor fees already known;
+// pctOrSplit = consignment cars whose payout depends on the sale price (% or 50/50)
+function invSplit(list){
+  const r={cash:{n:0,val:0},consign:{n:0,val:0,owedFlat:0,pctOrSplit:0},floor:{n:0,val:0}};
+  list.forEach(c=>{const t=invType(c),b=r[t];b.n++;b.val+=allIn(c);
+    if(t==='consign'){if(c.consignorFeeType==='pct'||c.consignorFeeType==='split')b.pctOrSplit++;else b.owedFlat+=Number(c.consignorFeeValue||0);}});
+  return r;
+}
 function profit(c){return Number(c.salePrice||0)-allIn(c)-consignorAmount(c);}
 function dealPaidTotal(c){return(c.dealPayments||[]).reduce((s,p)=>s+Number(p.amount||0),0);}
 function dealBalance(c){return Number(c.salePrice||0)-dealPaidTotal(c);}
@@ -1790,6 +1824,18 @@ function nav(pg,el){
   // vehicle detail page: no sidebar nav item, just keep parent nav-btn highlighted
 }
 
+// Toast with an Undo button (shown ~8 s). The delete already happened in the cloud;
+// Undo puts the record back locally and save() re-uploads it.
+function undoToast(msg,onUndo,dur=8000){
+  const t=document.createElement('div');
+  t.className='toast info undo-toast';
+  t.innerHTML=`<span style="flex-shrink:0">🗑️</span><span style="flex:1">${esc(msg)}</span><button class="undo-btn" type="button">Undo</button>`;
+  let done=false;
+  const close=()=>{t.style.transition='opacity .3s';t.style.opacity='0';setTimeout(()=>t.remove(),350);};
+  t.querySelector('.undo-btn').onclick=()=>{if(done)return;done=true;onUndo();close();toast('Restored ✓');};
+  $('toasts').appendChild(t);
+  setTimeout(()=>{done=true;close();},dur);
+}
 function toast(msg,type='ok',dur=3500){
   const t=document.createElement('div');
   t.className='toast '+type;
@@ -1860,7 +1906,7 @@ function renderDP(){
     <select id="qa_cat">${CATS.map(ct=>`<option>${ct}</option>`).join('')}</select>
     <input id="qa_vendor" type="text" placeholder="Vendor (e.g. Autozone)">
     <input id="qa_desc" type="text" placeholder="Description (e.g. Brake pads)">
-    <input id="qa_amt" type="number" placeholder="$0.00" step="0.01" min="0" onkeydown="if(event.key==='Enter')qaExp('${c.id}')">
+    <input id="qa_amt" type="number" inputmode="decimal" placeholder="$0.00" step="0.01" min="0" onkeydown="if(event.key==='Enter')qaExp('${c.id}')">
     <button class="btn btn-dark btn-sm" onclick="qaExp('${c.id}')">Add</button>
   </div></div>`:'';
 
@@ -1942,8 +1988,8 @@ function renderVehiclePage(){
 
   // Header
   $('vd-title').textContent=cname(c);
-  const backMap={sold:'← Sold Vehicles',inventory:'← Inventory',dashboard:'← Dashboard',pl:'← P&L',vendors:'← Vendors',bizexp:'← Business Expenses',addexp:'← Add Expense'};
-  $('vd-back-label').textContent=backMap[vdFromPage]||'← Back';
+  const backMap={sold:'Sold Vehicles',inventory:'Inventory',dashboard:'Dashboard',pl:'P&L',vendors:'Vendors',bizexp:'Business Expenses',addexp:'Add Expense'};
+  $('vd-back-label').textContent=backMap[vdFromPage]||'Back';
   $('vd-sub').innerHTML=`<span style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text-3)">${c.vin||''}</span>
     ${c.stock?`<span style="margin-left:8px;font-size:12px;color:var(--text-2)">Stock: ${c.stock}</span>`:''}
     &nbsp;${c.status==='Sold'?'<span class="badge b-sold"><span class="b-dot" style="background:var(--green)"></span>Sold</span>':'<span class="badge b-active"><span class="b-dot" style="background:var(--blue)"></span>Active</span>'}`;
@@ -2047,7 +2093,7 @@ function renderVehiclePage(){
         <div id="vd_qa_vendor_dd" class="ac-list"></div>
       </div>
       <input id="vd_qa_desc" type="text" placeholder="Description">
-      <input id="vd_qa_amt" type="number" placeholder="$0.00" step="0.01" min="0" onkeydown="if(event.key==='Enter')vdQaExp('${c.id}')">
+      <input id="vd_qa_amt" type="number" inputmode="decimal" placeholder="$0.00" step="0.01" min="0" onkeydown="if(event.key==='Enter')vdQaExp('${c.id}')">
       <button class="btn btn-dark btn-sm" onclick="vdQaExp('${c.id}')">Add</button>
     </div>
     <div id="rcpt_status" class="rcpt-status"></div>
@@ -2126,7 +2172,7 @@ function renderVehiclePage(){
             </div>
             <div style="display:flex;flex-direction:column;gap:4px">
               <label style="font-size:11px;color:var(--text-3)">Amount ($)</label>
-              <input id="vd_pay_amt" type="number" placeholder="0.00" step="0.01" min="0" style="padding:6px 8px;border-radius:var(--r-sm);border:1px solid var(--border);font-size:12px;width:110px;background:var(--surface)" onkeydown="if(event.key==='Enter')vdAddPayment('${c.id}')">
+              <input id="vd_pay_amt" type="number" inputmode="decimal" placeholder="0.00" step="0.01" min="0" style="padding:6px 8px;border-radius:var(--r-sm);border:1px solid var(--border);font-size:12px;width:110px;background:var(--surface)" onkeydown="if(event.key==='Enter')vdAddPayment('${c.id}')">
             </div>
             <div style="display:flex;flex-direction:column;gap:4px">
               <label style="font-size:11px;color:var(--text-3)">Method</label>
@@ -2575,7 +2621,7 @@ function addExpRow(e={}){
       <div id="${vid}_dd" class="ac-list"></div>
     </div>
     <input type="text" placeholder="Description (e.g. Brake pads)" value="${esc(e.desc||'')}">
-    <input type="number" placeholder="Amount $" value="${e.amount||''}" step="0.01" min="0">
+    <input type="number" inputmode="decimal" placeholder="Amount $" value="${e.amount||''}" step="0.01" min="0">
     <button class="exp-del-btn" onclick="this.closest('.exp-row').remove()" title="Remove">✕</button>`;
   $('expList').appendChild(row);
 }
@@ -2652,7 +2698,8 @@ function delCar(id){
   const c=cars.find(x=>x.id===id);if(!c)return;
   customConfirm({title:'Delete vehicle?',msg:`${cname(c)} (${c.stock||'no stock #'}) will be permanently removed.`,
     icon:'🗑️',okLabel:'Delete',okClass:'btn-red',
-    onOk:async()=>{cars=cars.filter(x=>x.id!==id);await deleteFromCloud('cars',id);closeDP();renderAll();toast('Vehicle deleted','info');}});
+    onOk:async()=>{const i=cars.indexOf(c);cars=cars.filter(x=>x.id!==id);await deleteFromCloud('cars',id);closeDP();renderAll();
+      undoToast(`${cname(c)} deleted`,()=>{cars.splice(Math.min(i,cars.length),0,c);save();renderAll();});}});
 }
 
 // ── BUYER SELECTOR ──
@@ -3314,7 +3361,8 @@ function delRecurring(id){
     title:'Delete recurring?',
     msg:`"${r.desc}" will stop auto-posting. Already posted entries are unaffected.`,
     icon:'🔁',okLabel:'Delete',okClass:'btn-red',
-    onOk:async()=>{recurringExps=recurringExps.filter(x=>x.id!==id);await deleteFromCloud('recurring_exps',id);renderRecurringMgr();toast('Recurring expense deleted','info');}
+    onOk:async()=>{const i=recurringExps.indexOf(r);recurringExps=recurringExps.filter(x=>x.id!==id);await deleteFromCloud('recurring_exps',id);renderRecurringMgr();
+      undoToast('Recurring expense deleted',()=>{recurringExps.splice(Math.min(i,recurringExps.length),0,r);save();renderRecurringMgr();});}
   });
 }
 
@@ -3371,7 +3419,8 @@ function delBizExp(id){
   customConfirm({
     title:'Delete expense?',msg:`"${e.desc}" — ${fmt(e.amount)} will be permanently removed.`,
     icon:'🗑️',okLabel:'Delete',okClass:'btn-red',
-    onOk:async()=>{bizExps=bizExps.filter(x=>x.id!==id);await deleteFromCloud('biz_exps',id);renderBizExp();toast('Expense deleted','info');}
+    onOk:async()=>{const i=bizExps.indexOf(e);bizExps=bizExps.filter(x=>x.id!==id);await deleteFromCloud('biz_exps',id);renderBizExp();
+      undoToast('Expense deleted',()=>{bizExps.splice(Math.min(i,bizExps.length),0,e);save();renderBizExp();});}
   });
 }
 
@@ -3452,7 +3501,7 @@ function aeVehicleCard(c){
           <input id="ae_desc_${c.id}" type="text" placeholder="Description"
             style="padding:8px 10px;border:1.5px solid var(--border);border-radius:var(--r-sm);font-family:'DM Sans',sans-serif;font-size:13px;color:var(--text);background:var(--surface);outline:none;width:100%;transition:border-color .15s"
             onfocus="this.style.borderColor='var(--accent)'" onblur="this.style.borderColor='var(--border)'">
-          <input id="ae_amt_${c.id}" type="number" placeholder="Amount $" step="0.01" min="0"
+          <input id="ae_amt_${c.id}" type="number" inputmode="decimal" placeholder="Amount $" step="0.01" min="0"
             style="padding:8px 10px;border:1.5px solid var(--border);border-radius:var(--r-sm);font-family:'DM Sans',sans-serif;font-size:13px;color:var(--text);background:var(--surface);outline:none;width:100%;transition:border-color .15s"
             onfocus="this.style.borderColor='var(--accent)'" onblur="this.style.borderColor='var(--border)'"
             onkeydown="if(event.key==='Enter')aeSaveExp('${c.id}')">
@@ -3881,9 +3930,10 @@ function renderDash(){
   const hasOutstanding=sold.some(c=>c.dealPayments&&c.dealPayments.length&&dealBalance(c)>0);
   $('dashStats').innerHTML=`
     <div class="stat-card" style="--stat-accent:var(--blue);cursor:pointer" onclick="nav('inventory',$('nb-inventory'))"><div class="stat-icon" style="background:var(--blue-bg);color:var(--blue)"><span class="ic ic-car"></span></div><div class="stat-label">In Stock</div><div class="stat-value">${act.length}</div><div class="stat-meta">vehicles active</div></div>
-    <div class="stat-card" style="--stat-accent:var(--gold);cursor:pointer" onclick="nav('inventory',$('nb-inventory'))"><div class="stat-icon" style="background:var(--gold-bg);color:var(--gold)"><span class="ic ic-briefcase"></span></div><div class="stat-label">Inventory Value</div><div class="stat-value">${fmtShort(invVal)}</div><div class="stat-meta">total all-in cost</div></div>
-    <div class="stat-card" style="--stat-accent:var(--green);cursor:pointer" onclick="nav('sold',$('nb-sold'))"><div class="stat-icon" style="background:var(--green-bg);color:var(--green)"><span class="ic ic-dollar"></span></div><div class="stat-label">Total Revenue</div><div class="stat-value">${fmtShort(totSales)}</div><div class="stat-meta">${sold.length} vehicle${sold.length!==1?'s':''} sold</div></div>
-    <div class="stat-card" style="--stat-accent:${netProfit>=0?'var(--green)':'var(--red)'};cursor:pointer" onclick="nav('pl',$('nb-pl'))"><div class="stat-icon" style="background:${netProfit>=0?'var(--green-bg)':'var(--red-bg)'};color:${netProfit>=0?'var(--green)':'var(--red)'}"><span class="ic ic-trend"></span></div><div class="stat-label">Net Profit</div><div class="stat-value" style="color:${netProfit>=0?'var(--green)':'var(--red)'}">${netProfit>=0?'+':''}${fmtShort(netProfit)}</div><div class="stat-meta">${hasOutstanding?`<span style="color:var(--gold);font-weight:600">${fmt(outstandingBal)} outstanding</span>`:avgDays!==null?`avg ${avgDays}d to sell`:'all time'}</div></div>`;
+    <div class="stat-card" style="--stat-accent:var(--gold);cursor:pointer" onclick="nav('inventory',$('nb-inventory'))"><div class="stat-icon" style="background:var(--gold-bg);color:var(--gold)"><span class="ic ic-briefcase"></span></div><div class="stat-label">Inventory Value</div><div class="stat-value">${fmtShort(invVal)}</div><div class="stat-meta">total all-in cost</div>${(()=>{const sp=invSplit(act);return`<div class="inv-split" onclick="event.stopPropagation()"><button class="inv-split-row" onclick="nav('inventory',$('nb-inventory'));if($('mt-inventory'))mobTabActive($('mt-inventory'));invChipFilter('cash')"><span>💵 Cash · ${sp.cash.n}</span><b>${fmtShort(sp.cash.val)}</b></button><button class="inv-split-row" onclick="nav('inventory',$('nb-inventory'));if($('mt-inventory'))mobTabActive($('mt-inventory'));invChipFilter('consign')"><span>🤝 Consign · ${sp.consign.n}</span><b>${fmtShort(sp.consign.val)}</b></button>${sp.floor.n?`<button class="inv-split-row" onclick="nav('inventory',$('nb-inventory'));if($('mt-inventory'))mobTabActive($('mt-inventory'));invChipFilter('floor')"><span>📋 Floored · ${sp.floor.n}</span><b>${fmtShort(sp.floor.val)}</b></button>`:''}</div>`;})()}</div>
+    ${(()=>{const M=plMonthStats(todayLocal().slice(0,7)),mo=fmtMo(M.m).slice(0,3),c=M.net>=0?'var(--green)':'var(--red)',cb=M.net>=0?'var(--green-bg)':'var(--red-bg)';
+      return`<div class="stat-card" style="--stat-accent:${c};cursor:pointer" onclick="plMonth='${M.m}';nav('pl',$('nb-pl'))" title="Open this month's P&L"><div class="stat-icon" style="background:${cb};color:${c}"><span class="ic ic-trend"></span></div><div class="stat-label">Net Profit · ${mo}</div><div class="stat-value" style="color:${c}">${M.net>=0?'+':'−'}${fmtShort(Math.abs(M.net))}</div><div class="stat-meta">${M.n} sold · after ${fmtShort(M.overhead)} business exp.</div></div>`;})()}
+    <div class="stat-card" style="--stat-accent:${netProfit>=0?'var(--green)':'var(--red)'};cursor:pointer" onclick="nav('sold',$('nb-sold'))" title="Profit on every car sold, before business expenses"><div class="stat-icon" style="background:${netProfit>=0?'var(--green-bg)':'var(--red-bg)'};color:${netProfit>=0?'var(--green)':'var(--red)'}"><span class="ic ic-dollar"></span></div><div class="stat-label">Profit on Cars · All Time</div><div class="stat-value" style="color:${netProfit>=0?'var(--green)':'var(--red)'}">${netProfit>=0?'+':'−'}${fmtShort(Math.abs(netProfit))}</div><div class="stat-meta">${hasOutstanding?`<span style="color:var(--gold);font-weight:600">${fmt(outstandingBal)} still owed</span>`:`${sold.length} sold · ${fmtShort(totSales)} revenue`}</div></div>`;
 
   if($('dashAging'))$('dashAging').innerHTML=agingAlertHTML(act);
   $('dashInv').innerHTML=act.slice(0,6).map(c=>`<tr class="clickable" onclick="openVehiclePage('${c.id}','dashboard')"><td><strong>${esc(cname(c))}</strong></td><td><span style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text-3)">${esc(c.stock)||'—'}</span></td><td><strong>${fmt(allIn(c))}</strong></td><td>${daysIn(c.purchaseDate,true)}</td></tr>`).join('')||`<tr><td colspan="4"><div class="empty"><div class="empty-icon">🚗</div><div class="empty-title">No vehicles yet</div><div class="empty-sub">Add your first vehicle to get started</div><button class="btn btn-dark" onclick="openAddVehicle()">+ Add Vehicle</button></div></td></tr>`;
@@ -3902,16 +3952,15 @@ function renderInventory(){
   const allActive=cars.filter(c=>c.status!=='Sold');
   // Build counts for chips
   const cntAll=allActive.length;
-  const cntConsign=allActive.filter(c=>c.source==='Consignment'||c.purchaseType==='Consignment').length;
-  const cntCash=allActive.filter(c=>c.purchaseType==='Cash'||(c.source!=='Consignment'&&!c.purchaseType)).length;
-  const cntFloor=allActive.filter(c=>c.purchaseType==='Floored').length;
+  const sp=invSplit(allActive);
+  const cntConsign=sp.consign.n, cntCash=sp.cash.n, cntFloor=sp.floor.n;
   const cntAged=allActive.filter(c=>daysNum(c.purchaseDate)>=AGED_DAYS).length;
   if($('invChips')){
     $('invChips').innerHTML=`
       <button class="inv-chip${chip==='all'?' active':''}" onclick="invChipFilter('all')">All <span class="chip-ct">${cntAll}</span></button>
-      <button class="inv-chip${chip==='cash'?' active':''}" onclick="invChipFilter('cash')" style="${chip!=='cash'?'border-color:#16a34a;color:#15803d':''}">💵 Cash <span class="chip-ct">${cntCash}</span></button>
-      <button class="inv-chip${chip==='consign'?' active':''}" onclick="invChipFilter('consign')" style="${chip!=='consign'?'border-color:#0369a1;color:#0369a1':''}">🤝 Consignment <span class="chip-ct">${cntConsign}</span></button>
-      ${cntFloor>0?`<button class="inv-chip${chip==='floor'?' active':''}" onclick="invChipFilter('floor')" style="${chip!=='floor'?'border-color:#b45309;color:#b45309':''}">📋 Floored <span class="chip-ct">${cntFloor}</span></button>`:''}
+      <button class="inv-chip${chip==='cash'?' active':''}" onclick="invChipFilter('cash')" style="${chip!=='cash'?'border-color:#16a34a;color:#15803d':''}">💵 Cash <span class="chip-ct">${cntCash}</span><span class="chip-amt">${fmtShort(sp.cash.val)}</span></button>
+      <button class="inv-chip${chip==='consign'?' active':''}" onclick="invChipFilter('consign')" style="${chip!=='consign'?'border-color:#0369a1;color:#0369a1':''}">🤝 Consignment <span class="chip-ct">${cntConsign}</span><span class="chip-amt">${fmtShort(sp.consign.val)}</span></button>
+      ${cntFloor>0?`<button class="inv-chip${chip==='floor'?' active':''}" onclick="invChipFilter('floor')" style="${chip!=='floor'?'border-color:#b45309;color:#b45309':''}">📋 Floored <span class="chip-ct">${cntFloor}</span><span class="chip-amt">${fmtShort(sp.floor.val)}</span></button>`:''}
       ${cntAged>0||chip==='aged'?`<button class="inv-chip${chip==='aged'?' active':''}" onclick="invChipFilter('aged')" style="${chip!=='aged'?'border-color:#b45309;color:#b45309':''}"><span class="ic ic-clock"></span> ${AGED_DAYS}+ days <span class="chip-ct">${cntAged}</span></button>`:''}
     `;
   }
@@ -3919,9 +3968,7 @@ function renderInventory(){
   if(!$('invChipSel')){const h=document.createElement('input');h.type='hidden';h.id='invChipSel';h.value=chip;document.body.appendChild(h);}
   let list=[...allActive];
   // Apply chip filter
-  if(chip==='cash')list=list.filter(c=>c.purchaseType==='Cash'||(c.source!=='Consignment'&&!c.purchaseType));
-  else if(chip==='consign')list=list.filter(c=>c.source==='Consignment'||c.purchaseType==='Consignment');
-  else if(chip==='floor')list=list.filter(c=>c.purchaseType==='Floored');
+  if(chip==='cash'||chip==='consign'||chip==='floor')list=list.filter(c=>invType(c)===chip);
   else if(chip==='aged')list=list.filter(c=>daysNum(c.purchaseDate)>=AGED_DAYS);
   // Apply source dropdown filter
   if(f)list=list.filter(c=>c.source===f);
@@ -3935,11 +3982,17 @@ function renderInventory(){
   else if(sort==='az')list.sort((a,b)=>cname(a).localeCompare(cname(b)));
   const totalValue=list.reduce((s,c)=>s+allIn(c),0);
   $('invSub').textContent=`${list.length} vehicle${list.length!==1?'s':''} in stock${list.length?'  ·  All-In: '+fmt(totalValue):''}`;
+  if(chip==='consign'&&sp.consign.n){
+    const parts=[];
+    if(sp.consign.owedFlat)parts.push(fmt(sp.consign.owedFlat)+' owed to consignors when sold');
+    if(sp.consign.pctOrSplit)parts.push(sp.consign.pctOrSplit+' paid by % or 50/50 at sale');
+    if(parts.length)$('invSub').textContent+='  ·  '+parts.join('  ·  ');
+  }
   $('invGrid').innerHTML=list.map(c=>`
     <div class="vcard" onclick="openVehiclePage('${c.id}','inventory')">
       ${c.photos&&c.photos.length?`<img class="vcard-photo" src="${c.photos[0]}" alt="${esc(cname(c))}" onclick="event.stopPropagation();openLightboxArr(${JSON.stringify(c.photos).replace(/"/g,'&quot;')},0)">`:`<div class="vcard-no-photo"><span class="ic ic-car"></span><span>Photos coming soon</span></div>`}
       <div class="vcard-top"><span class="vcard-stock">${esc(c.stock)||'—'}</span><span style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;justify-content:flex-end"><span class="badge" style="${srcBadgeStyle(c.source)}">${esc(c.source)||'—'}${c.source==='Consignment'&&c.sourceName?'<span style="font-weight:400;opacity:.7"> · '+esc(c.sourceName)+'</span>':''}</span>${c.purchaseType==='Floored'?'<span class="badge" style="background:#fef3c7;color:#b45309">📋 Floored</span>':c.source!=='Consignment'&&(!c.purchaseType||c.purchaseType==='Cash')?'<span class="badge" style="background:#dcfce7;color:#15803d">💵 Cash</span>':''}</span></div>
-      <div class="vcard-name">${cname(c)}</div>
+      <div class="vcard-name">${esc(cname(c))}<span class="vcard-stock-m">${esc(c.stock||'')}</span></div>
       <div class="vcard-vin">${c.vin||'No VIN'}${c.color?' · '+esc(c.color):''}${c.mileage?' · '+Number(c.mileage).toLocaleString()+' mi':''}</div>
       <div class="vcard-grid">
         <div class="vcard-item"><label>Purchase</label><span>${fmt(c.price)}</span></div>
