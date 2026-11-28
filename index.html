@@ -862,7 +862,7 @@ tfoot tr:hover td{background:#f0f7ff}
     </button>
     <button class="nav-btn" id="nb-money" onclick="nav('money',this)">
       <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
-      <span>Money &amp; Cash</span>
+      <span>Portfolio</span>
     </button>
     <button class="nav-btn" id="nb-bizexp" onclick="nav('bizexp',this)">
       <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
@@ -992,11 +992,7 @@ tfoot tr:hover td{background:#f0f7ff}
   <!-- ─── MONEY & CASH ─── -->
   <div class="page" id="pg-money">
     <div class="page-header">
-      <div><div class="ph-title">Money &amp; Cash</div><div class="ph-sub">What you've put into Orion One and where that money is now</div></div>
-      <div class="ph-actions">
-        <button class="btn btn-ghost" onclick="openCapital('out')">− Take Out</button>
-        <button class="btn btn-dark" onclick="openCapital('in')">+ Put Money In</button>
-      </div>
+      <div><div class="ph-title">Orion One's Portfolio</div><div class="ph-sub">Your money in cars in stock: cash cars' purchase + expenses, and your expenses on consignment cars</div></div>
     </div>
     <div class="page-body" id="moneyBody"></div>
   </div>
@@ -1142,7 +1138,7 @@ tfoot tr:hover td{background:#f0f7ff}
           📊 <span>P&amp;L Report</span>
         </button>
         <button class="btn btn-ghost" style="justify-content:flex-start;gap:12px;padding:14px 16px;font-size:15px" onclick="closeModal('mMobMore');nav('money',$('nb-money'));mobTabActive(null)">
-          🏦 <span>Money &amp; Cash</span>
+          🏦 <span>Portfolio</span>
         </button>
         <button class="btn btn-ghost" style="justify-content:flex-start;gap:12px;padding:14px 16px;font-size:15px" onclick="closeModal('mMobMore');nav('bizexp',$('nb-bizexp'));mobTabActive(null)">
           💸 <span>Business Expenses</span>
@@ -2056,7 +2052,7 @@ function renderVehiclePage(){
 
   // Header
   $('vd-title').textContent=cname(c);
-  const backMap={sold:'Sold Vehicles',inventory:'Inventory',dashboard:'Dashboard',pl:'P&L',vendors:'Vendors',bizexp:'Business Expenses',addexp:'Add Expense'};
+  const backMap={sold:'Sold Vehicles',inventory:'Inventory',dashboard:'Dashboard',pl:'P&L',vendors:'Vendors',bizexp:'Business Expenses',addexp:'Add Expense',money:'Portfolio'};
   $('vd-back-label').textContent=backMap[vdFromPage]||'Back';
   $('vd-sub').innerHTML=`<span style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text-3)">${c.vin||''}</span>
     ${c.stock?`<span style="margin-left:8px;font-size:12px;color:var(--text-2)">Stock: ${c.stock}</span>`:''}
@@ -3524,21 +3520,39 @@ function moneyStats(){
   const netIn=ins-outs, worth=netIn+carProfit-biz;
   return {ins,outs,netIn,carProfit,nSold:sold.length,biz,owed,by,inCars,nStock:stock.length,worth,cash:worth-inCars-owed};
 }
+// Orion One's money in each car still in stock:
+//   Cash car → purchase price + every expense
+//   Consignment car → expenses only (Auto Heaven paid the price + ACV transport)
+//   Floored car → expenses only (the lender paid the price)
+function carMoney(c){
+  const t=invType(c), total=stockMine(c), purchase=t==='cash'?Number(c.price||0):0;
+  return {t,purchase,exp:total-purchase,total};
+}
 function renderMoney(){
   const M=moneyStats();
+  const stock=cars.filter(c=>c.status!=='Sold').map(c=>({c,...carMoney(c)})).sort((a,b)=>b.total-a.total);
+  const tot={purchase:0,exp:0,total:0}, by={cash:{n:0,purchase:0,exp:0},consign:{n:0,exp:0},floor:{n:0,exp:0}};
+  stock.forEach(r=>{tot.purchase+=r.purchase;tot.exp+=r.exp;tot.total+=r.total;const b=by[r.t];b.n++;b.exp+=r.exp;if(r.t==='cash')b.purchase+=r.purchase;});
+  const label={cash:'💵 Cash',consign:'🤝 Consign',floor:'📋 Floored'};
   const row=(label,v,cls='',extra='')=>`<div class="cost-row ${cls}"><span class="cost-label">${label}</span><span class="cost-amount"${extra}>${v}</span></div>`;
   const sgn=v=>(v<0?'−':'')+fmt(Math.abs(v));
   const col=v=>` style="color:${v>=0?'var(--green)':'var(--red)'}"`;
   const moves=[...capitalMoves].sort((a,b)=>(b.date||'').localeCompare(a.date||''));
   $('moneyBody').innerHTML=`
-    ${!capitalMoves.length?`<div class="money-warn">💡 Add the money you've put into Orion One with <b>+ Put Money In</b> (your starting money and any later deposits). Cash on hand is worked out from it, so it isn't right until you do.</div>`:M.cash<0?`<div class="money-warn">⚠️ Cash on hand comes out below zero. Usually some money you put in hasn't been added yet, or an expense was entered twice.</div>`:''}
     <div class="money-heroes">
-      <div class="card"><div class="pl-hero"><div class="pl-hero-label">Money Invested</div><div class="pl-hero-val" style="color:var(--blue)">${fmtShort(M.netIn)}</div><div class="pl-hero-sub">${fmtShort(M.ins)} put in${M.outs?` · ${fmtShort(M.outs)} taken out`:''}</div></div></div>
-      <div class="card"><div class="pl-hero"><div class="pl-hero-label">Cash on Hand</div><div class="pl-hero-val ${M.cash>=0?'pos':'neg'}">${M.cash<0?'−':''}${fmtShort(Math.abs(M.cash))}</div><div class="pl-hero-sub">worked out from your records</div></div></div>
-      <div class="card"><div class="pl-hero"><div class="pl-hero-label">Money in Cars</div><div class="pl-hero-val" style="color:var(--gold)">${fmtShort(M.inCars)}</div><div class="pl-hero-sub">${M.nStock} car${M.nStock!==1?'s':''} in stock</div></div></div>
-      <div class="card"><div class="pl-hero"><div class="pl-hero-label">Orion One Is Worth</div><div class="pl-hero-val ${M.worth>=0?'pos':'neg'}">${M.worth<0?'−':''}${fmtShort(Math.abs(M.worth))}</div><div class="pl-hero-sub">${M.worth-M.netIn>=0?'+':'−'}${fmtShort(Math.abs(M.worth-M.netIn))} on what you invested</div></div></div>
+      <div class="card"><div class="pl-hero"><div class="pl-hero-label">Invested in Cars</div><div class="pl-hero-val" style="color:var(--blue)">${fmtShort(tot.total)}</div><div class="pl-hero-sub">${stock.length} car${stock.length!==1?'s':''} in stock · purchases + expenses</div></div></div>
+      <div class="card"><div class="pl-hero"><div class="pl-hero-label">💵 Cash Cars</div><div class="pl-hero-val">${fmtShort(by.cash.purchase+by.cash.exp)}</div><div class="pl-hero-sub">${by.cash.n} car${by.cash.n!==1?'s':''} · ${fmtShort(by.cash.purchase)} purchase + ${fmtShort(by.cash.exp)} expenses</div></div></div>
+      <div class="card"><div class="pl-hero"><div class="pl-hero-label">🤝 Consignment Cars</div><div class="pl-hero-val">${fmtShort(by.consign.exp)}</div><div class="pl-hero-sub">${by.consign.n} car${by.consign.n!==1?'s':''} · your expenses only</div></div></div>
+      <div class="card"><div class="pl-hero"><div class="pl-hero-label">All Expenses in Stock</div><div class="pl-hero-val" style="color:var(--gold)">${fmtShort(tot.exp)}</div><div class="pl-hero-sub">fees, transport, repairs, detail${by.floor.n?` · incl. ${by.floor.n} floored`:''}</div></div></div>
     </div>
-    <div class="money-two">
+    <div class="card" style="margin-bottom:18px"><div class="card-head"><div><div class="card-title">Your money in each car</div><div class="card-sub">Consignment: Auto Heaven's purchase price and ACV transport aren't counted</div></div></div>
+      <div class="tbl-wrap"><table><thead><tr><th>Stock #</th><th>Vehicle</th><th>Type</th><th>Purchase</th><th>Expenses</th><th>Your Money</th></tr></thead>
+      <tbody>${stock.map(r=>`<tr class="clickable" onclick="openVehiclePage('${r.c.id}','money')"><td style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text-3)">${esc(r.c.stock||'—')}</td><td><strong>${esc(cname(r.c))}</strong></td><td>${label[r.t]}</td><td>${r.t==='cash'?fmt(r.purchase):`<span class="pl-note">${r.t==='consign'?'paid by '+esc(r.c.consignorName||r.c.sourceName||'consignor'):'paid by lender'}</span>`}</td><td>${fmt(r.exp)}</td><td><strong>${fmt(r.total)}</strong></td></tr>`).join('')||'<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text-3)">No cars in stock</td></tr>'}</tbody>
+      ${stock.length?`<tfoot><tr class="pl-tfoot"><td colspan="3">Total · ${stock.length} car${stock.length!==1?'s':''}</td><td>${fmt(tot.purchase)}</td><td>${fmt(tot.exp)}</td><td>${fmt(tot.total)}</td></tr></tfoot>`:''}
+      </table></div>
+    </div>
+    <div class="card-title" style="margin:6px 2px 10px">Optional · money you put in &amp; cash on hand</div>
+    ${capitalMoves.length?`<div class="money-two">
       <div class="card"><div class="card-head"><div class="card-title">How the money grew</div></div><div style="padding:6px 8px">
         ${row('Money you put in',fmt(M.ins))}
         ${M.outs?row('Money you took out','−'+fmt(M.outs),'indent-row'):''}
@@ -3548,15 +3562,12 @@ function renderMoney(){
         ${row('Orion One is worth',sgn(M.worth),'total-row',col(M.worth))}
       </div></div>
       <div class="card"><div class="card-head"><div class="card-title">Where the money is now</div></div><div style="padding:6px 8px">
-        ${row('<strong>Cash on hand</strong>',`<strong>${sgn(M.cash)}</strong>`,'',col(M.cash))}
-        ${row(`💵 Cash cars <span class="pl-note">(${M.by.cash.n})</span>`,fmt(M.by.cash.v),'indent-row')}
-        ${row(`🤝 Consignment cars <span class="pl-note">(${M.by.consign.n}, your expenses only)</span>`,fmt(M.by.consign.v),'indent-row')}
-        ${M.by.floor.n?row(`📋 Floored cars <span class="pl-note">(${M.by.floor.n}, your expenses only)</span>`,fmt(M.by.floor.v),'indent-row'):''}
-        ${M.owed?row('Still owed by buyers',fmt(M.owed),'indent-row'):''}
-        ${row('Total',sgn(M.worth),'total-row',col(M.worth))}
+        ${row('Money in cars',fmt(M.inCars))}
+        ${M.owed?row('Still owed by buyers',fmt(M.owed)):''}
+        ${row('<strong>Cash on hand</strong> <span class="pl-note">(worked out)</span>',`<strong>${sgn(M.cash)}</strong>`,'total-row',col(M.cash))}
       </div></div>
-    </div>
-    <div class="card"><div class="card-head"><div><div class="card-title">Money in &amp; out</div><div class="card-sub">${moves.length} entr${moves.length!==1?'ies':'y'}</div></div><button class="btn btn-dark btn-sm" onclick="openCapital('in')">+ Add</button></div>
+    </div>`:`<div class="card" style="margin-bottom:18px"><div style="padding:14px 16px;font-size:13px;color:var(--text-2);line-height:1.5">If you also want to see cash on hand and what Orion One is worth, add the money you've put into the business with <b>+ Put In</b> below.</div></div>`}
+    <div class="card"><div class="card-head"><div><div class="card-title">Money in &amp; out</div><div class="card-sub">${moves.length} entr${moves.length!==1?'ies':'y'}</div></div><div style="display:flex;gap:8px"><button class="btn btn-ghost btn-sm" onclick="openCapital('out')">− Take Out</button><button class="btn btn-dark btn-sm" onclick="openCapital('in')">+ Put In</button></div></div>
       <div style="padding:6px 8px">${moves.map(m=>`<div class="cost-row clickable" onclick="openCapital(null,'${m.id}')"><span class="cost-label">${esc(m.date?new Date(m.date+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'')} · ${m.type==='in'?'Put in':'Taken out'}${m.note?` <span class="pl-note">— ${esc(m.note)}</span>`:''}</span><span class="cost-amount"><span class="${m.type==='in'?'cap-in':'cap-out'}">${m.type==='in'?'+':'−'}${fmt(m.amount)}</span> <button class="btn btn-ghost btn-sm" style="margin-left:8px;padding:2px 8px" onclick="event.stopPropagation();delCapital('${m.id}')" title="Delete">🗑</button></span></div>`).join('')||'<div class="empty" style="padding:24px">No money added yet</div>'}</div>
     </div>`;
 }
