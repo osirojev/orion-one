@@ -10,9 +10,9 @@
 <meta name="theme-color" content="#1A3056">
 <title>Orion One — Wholesale Management</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2" integrity="sha384-WgXwGL6fUsYJWNaKJgVbrJKGRQwc1vieh2oy4kw9nXqpNDz3tdSsqEYUgeHD/NuF" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js" integrity="sha384-BzBxP10ZE72aitqj5UMmUsbKFliP/DZqA8Wq+BNNhlIJDGoEd1tpkMYXOg9+n6sB" crossorigin="anonymous"></script>
 <style>
 :root {
   --bg: #EEF2F7;
@@ -944,6 +944,37 @@ tbody tr.clickable:hover td{background:#F8FAFC}
   .vcard>.vcard-actions .btn-green{background:var(--accent);color:#fff;border:0}
 }
 
+/* ===== v3: security, today list, prices, days bar, sidebar ===== */
+.ic-shield{--i:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z%22/%3E%3C/svg%3E")}
+.sec-muted{font-size:13px;color:var(--text-3);line-height:1.5}
+.sec-status{display:flex;gap:12px;align-items:flex-start;padding:14px;border-radius:12px;background:#FFFBEB;border:1px solid #FDE68A;color:#92400E;font-size:14px}
+.sec-status.on{background:#F0FDF4;border-color:#BBF7D0;color:#166534}
+.sec-status>.ic{width:20px;height:20px;margin-top:1px}
+.sec-steps{margin:14px 0 4px 18px;font-size:13px;color:var(--text-2);line-height:1.6}
+.sec-qr{display:flex;justify-content:center}.sec-qr img{width:190px;height:190px;border:1px solid var(--border);border-radius:12px;padding:8px;background:#fff}
+.sec-key{font-family:'DM Mono',monospace;font-size:12px;background:var(--bg);padding:2px 6px;border-radius:4px;word-break:break-all;color:var(--text)}
+.today-card{margin-bottom:16px}
+.today-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:4px 20px;padding:10px 20px 14px}
+.today-sec-title{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:var(--text-3);margin:6px 0 6px}
+.today-row{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:7px 8px;margin:0 -8px;border:0;background:none;border-radius:8px;cursor:pointer;font-family:inherit;font-size:13px;color:var(--text);text-align:left}
+.today-row:hover{background:#F8FAFC}
+.today-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.today-right{white-space:nowrap;color:var(--text-2);font-size:13px}
+.today-sub{color:var(--text-3);font-weight:400;font-size:12px;margin-left:4px}
+.today-more{font-size:12px;color:var(--text-3);padding:2px 0}
+.vcard-price{font-size:12px;color:var(--text-2);margin:-4px 0 10px}
+.vcard-price b{color:var(--text);font-weight:600}
+.pl-up{color:var(--green)}.pl-down{color:var(--red)}
+.days-bar{height:3px;border-radius:999px;background:#EEF2F7;overflow:hidden;margin:0 0 12px}
+.days-bar span{display:block;height:100%;background:#22C55E;border-radius:999px}
+.days-bar.amber span{background:#F59E0B}.days-bar.red span{background:#EF4444}
+.aging-tip{font-size:11px;font-weight:600;color:var(--accent);background:var(--blue-bg);border-radius:999px;padding:2px 8px;white-space:nowrap;margin-right:6px}
+.pl-empty .empty{padding:40px 20px}
+/* sidebar: roomier, clearer selected item */
+.nav-btn{padding:10px 12px 10px 14px;margin:1px 0;border-left:0}
+.nav-btn.active{background:rgba(255,255,255,.10);box-shadow:inset 3px 0 0 #60A5FA}
+.nav-btn.active svg{color:#93C5FD}
+@media(max-width:600px){.days-bar{display:none}.vcard-price{grid-column:2;margin:4px 0 0}}
 </style>
 </head>
 <body>
@@ -995,6 +1026,10 @@ tbody tr.clickable:hover td{background:#F8FAFC}
       <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
       <span>Backup</span>
     </button>
+    <button class="nav-btn" id="nb-security" onclick="openSecurity()">
+      <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      <span>Security</span>
+    </button>
   </div>
   <div class="sidebar-bottom">
     <div class="user-pill" id="userPill" onclick="signOut()" title="Sign out">
@@ -1021,6 +1056,7 @@ tbody tr.clickable:hover td{background:#F8FAFC}
     <div class="page-body">
       <div id="onboardWrap"></div>
       <div class="stats-grid" id="dashStats"></div>
+      <div id="dashToday"></div>
       <div id="dashAging"></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:6px;align-items:start">
         <div class="card">
@@ -1277,6 +1313,9 @@ tbody tr.clickable:hover td{background:#F8FAFC}
         <button class="btn btn-ghost" style="justify-content:flex-start;gap:12px;padding:14px 16px;font-size:16px" onclick="closeModal('mMobMore');openBackup()">
           <span class="ic ic-archive"></span> <span>Backup &amp; Restore</span>
         </button>
+        <button class="btn btn-ghost" style="justify-content:flex-start;gap:12px;padding:14px 16px;font-size:16px" onclick="closeModal('mMobMore');openSecurity()">
+          <span class="ic ic-shield"></span> <span>Security</span>
+        </button>
         <div style="border-top:1px solid var(--border);margin:4px 0"></div>
         <button class="btn btn-ghost" style="justify-content:flex-start;gap:12px;padding:14px 16px;font-size:16px;color:var(--red)" onclick="closeModal('mMobMore');signOut()">
           <span class="ic ic-logout"></span> <span>Sign Out</span>
@@ -1288,6 +1327,15 @@ tbody tr.clickable:hover td{background:#F8FAFC}
 </div>
 
 <!-- ══════════ BACKUP MODAL ══════════ -->
+<div class="modal-overlay" id="mSecurity">
+  <div class="modal" style="max-width:460px">
+    <div class="modal-head">
+      <div><div class="modal-title">Security</div><div class="modal-sub">Two-step sign-in with an authenticator app</div></div>
+      <button class="close-btn" onclick="closeModal('mSecurity')"><span class="ic ic-x"></span></button>
+    </div>
+    <div class="modal-body" id="secBody"></div>
+  </div>
+</div>
 <div class="modal-overlay" id="mBackup">
   <div class="modal" style="max-width:520px">
     <div class="modal-head">
@@ -1544,6 +1592,10 @@ tbody tr.clickable:hover td{background:#F8FAFC}
         </div>
         <div class="frow">
           <div class="fg"><label>Pack Fee ($) <span style="font-weight:400;color:var(--text-3)">per-vehicle overhead</span></label><input id="f_pack" type="number" inputmode="decimal" placeholder="0" min="0"></div>
+        </div>
+        <div class="frow">
+          <div class="fg"><label>Asking Price ($) <span style="font-weight:400;color:var(--text-3)">what you list it for</span></label><input id="f_ask" type="number" inputmode="decimal" placeholder="e.g. 12500" min="0"></div>
+          <div class="fg"><label>Floor Price ($) <span style="font-weight:400;color:var(--text-3)">lowest you'll take</span></label><input id="f_floor" type="number" inputmode="decimal" placeholder="e.g. 11000" min="0"></div>
         </div>
         <div class="frow cols1">
           <div class="fg"><label>Notes / Condition</label><textarea id="f_notes" placeholder="Condition, repairs needed, anything worth remembering..."></textarea></div>
@@ -1999,7 +2051,7 @@ async function authSubmit(){
         : error.message;
       err.classList.add('show');
     } else if(data?.session){
-      bootApp(data.session.user);
+      mfaGate(data.session.user);
     }
   } catch(e) {
     btn.disabled=false; btn.textContent='Sign In';
@@ -2015,6 +2067,86 @@ async function signOut(){
   });
 }
 
+// ── TWO-STEP SIGN-IN (authenticator app code) ──
+let mfaPrompting=false;
+async function mfaGate(user){
+  if(appBooted||mfaPrompting)return;
+  try{
+    const{data}=await _supa.auth.mfa.getAuthenticatorAssuranceLevel();
+    if(data&&data.nextLevel==='aal2'&&data.currentLevel!=='aal2'){mfaPrompting=true;showMfaPrompt(user);return;}
+  }catch(e){console.warn('MFA check failed',e);}
+  bootApp(user);
+}
+function showMfaPrompt(user){
+  $('authScreen').style.display='';
+  $('authView').innerHTML=`<div class="auth-title">Enter your code</div>
+    <div class="auth-sub">Open your authenticator app and type the 6-digit code for Orion One</div>
+    <div class="auth-err" id="authErr"></div>
+    <div class="auth-fg"><label>6-digit code</label><input id="mfa_code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" onkeydown="if(event.key==='Enter')mfaSubmit()"></div>
+    <button class="auth-btn" id="mfaBtn" onclick="mfaSubmit()">Verify</button>
+    <div style="text-align:center;margin-top:14px"><button onclick="_supa.auth.signOut().then(()=>location.reload())" style="background:none;border:0;color:var(--text-3);font-size:12px;cursor:pointer;font-family:inherit">Use a different account</button></div>`;
+  window.__mfaUser=user;setTimeout(()=>$('mfa_code')&&$('mfa_code').focus(),50);
+}
+async function mfaSubmit(){
+  const code=($('mfa_code').value||'').replace(/\D/g,''),err=$('authErr'),btn=$('mfaBtn');
+  err.classList.remove('show');
+  if(code.length!==6){err.textContent='Enter the 6-digit code from your app.';err.classList.add('show');return;}
+  btn.disabled=true;btn.textContent='Checking…';
+  try{
+    const{data:f,error:fe}=await _supa.auth.mfa.listFactors();if(fe)throw fe;
+    const factor=(f.totp||[]).find(x=>x.status==='verified');
+    if(!factor)throw new Error('No authenticator is set up for this account.');
+    const{error}=await _supa.auth.mfa.challengeAndVerify({factorId:factor.id,code});
+    if(error)throw error;
+    mfaPrompting=false;bootApp(window.__mfaUser);
+  }catch(e){
+    btn.disabled=false;btn.textContent='Verify';
+    err.textContent=/invalid|expired/i.test(e.message||'')?'That code didn\'t work. Wait for a new code and try again.':(e.message||'Could not verify the code.');
+    err.classList.add('show');$('mfa_code').select();
+  }
+}
+async function openSecurity(){
+  openModal('mSecurity');
+  $('secBody').innerHTML='<div class="sec-muted">Checking…</div>';
+  try{
+    const{data,error}=await _supa.auth.mfa.listFactors();if(error)throw error;
+    const on=(data.totp||[]).find(x=>x.status==='verified');
+    $('secBody').innerHTML=on?`
+      <div class="sec-status on"><span class="ic ic-check-circle"></span><div><b>Two-step sign-in is on</b><div class="sec-muted">Each new sign-in asks for a code from your authenticator app.</div></div></div>
+      <div style="display:flex;justify-content:flex-end;margin-top:16px"><button class="btn btn-ghost btn-danger-ghost" onclick="secTurnOff('${on.id}')">Turn off</button></div>`:`
+      <div class="sec-status"><span class="ic ic-alert"></span><div><b>Two-step sign-in is off</b><div class="sec-muted">Anyone with your password can open Orion One. Turn this on so they'd also need your phone.</div></div></div>
+      <ol class="sec-steps"><li>Install an authenticator app on your phone (Google Authenticator, Microsoft Authenticator or 1Password).</li><li>Press <b>Turn on</b> and scan the code it shows.</li><li>Type the 6-digit code from the app to finish.</li></ol>
+      <div style="display:flex;justify-content:flex-end;margin-top:8px"><button class="btn btn-dark" onclick="secEnroll()">Turn on</button></div>`;
+  }catch(e){$('secBody').innerHTML=`<div class="sec-muted">Couldn't load security settings: ${esc(e.message||String(e))}</div>`;}
+}
+async function secEnroll(){
+  try{
+    const{data:f}=await _supa.auth.mfa.listFactors();
+    for(const x of (f&&f.all||[]).filter(x=>x.factor_type==='totp'&&x.status!=='verified'))await _supa.auth.mfa.unenroll({factorId:x.id});
+    const{data,error}=await _supa.auth.mfa.enroll({factorType:'totp',friendlyName:'Orion One '+todayLocal()});
+    if(error)throw error;
+    $('secBody').innerHTML=`<div class="sec-muted" style="margin-bottom:10px">Scan this with your authenticator app:</div>
+      <div class="sec-qr"><img src="${esc(data.totp.qr_code)}" alt="QR code for your authenticator app"></div>
+      <div class="sec-muted" style="text-align:center;margin:8px 0 14px">Can't scan? Enter this key: <code class="sec-key">${esc(data.totp.secret)}</code></div>
+      <div class="fg"><label>6-digit code from the app</label><input id="sec_code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" onkeydown="if(event.key==='Enter')secVerify('${esc(data.id)}')"></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px"><button class="btn btn-ghost" onclick="openSecurity()">Cancel</button><button class="btn btn-dark" id="secVerifyBtn" onclick="secVerify('${esc(data.id)}')">Verify &amp; turn on</button></div>`;
+    setTimeout(()=>$('sec_code')&&$('sec_code').focus(),50);
+  }catch(e){toast('Could not start setup: '+esc(e.message||String(e)),'er');}
+}
+async function secVerify(factorId){
+  const code=($('sec_code').value||'').replace(/\D/g,'');
+  if(code.length!==6){toast('Enter the 6-digit code from your app','er');return;}
+  const b=$('secVerifyBtn');b.disabled=true;
+  const{error}=await _supa.auth.mfa.challengeAndVerify({factorId,code});
+  b.disabled=false;
+  if(error){toast('That code didn\'t work — try the next one','er');return;}
+  toast('Two-step sign-in is on');openSecurity();
+}
+function secTurnOff(factorId){
+  customConfirm({title:'Turn off two-step sign-in?',msg:'Signing in will only need your password again.',icon:'alert',okLabel:'Turn off',okClass:'btn-red',
+    onOk:async()=>{const{error}=await _supa.auth.mfa.unenroll({factorId});if(error){toast('Could not turn off: '+esc(error.message),'er');return;}toast('Two-step sign-in is off','info');openSecurity();}});
+}
+
 // ── AUTH STATE LISTENER (backup boot) ──
 let appBooted = false;
 async function bootApp(user){
@@ -2028,6 +2160,7 @@ async function bootApp(user){
   await loadData();
   autoPostRecurring();
   setTimeout(offloadPhotos,2500);
+  setTimeout(weeklyAgingNudge,4000);
   $('authScreen').style.display='none';
   $('dashDate').textContent=new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'});
   renderDash(); updateBadge();
@@ -2051,13 +2184,13 @@ async function manualRefresh(silent){
 setInterval(()=>{ const a=document.activeElement; if(currentUser && !document.querySelector('.modal-overlay.open') && !(a&&['INPUT','TEXTAREA','SELECT'].includes(a.tagName))) manualRefresh(true); }, 2 * 60 * 1000);
 
 _supa.auth.onAuthStateChange(async (event, session) => {
-  if(session?.user) bootApp(session.user);
+  if(session?.user) mfaGate(session.user);
 });
 
 // Also check for existing session immediately on load
 (async()=>{
   const { data } = await _supa.auth.getSession();
-  if(data?.session?.user) bootApp(data.session.user);
+  if(data?.session?.user) mfaGate(data.session.user);
 })();
 
 // ── MOBILE HELPERS ──
@@ -2327,8 +2460,8 @@ function renderDP(){
       ${c.buyerEmail?`<div class="dp-item"><label>Email</label><span style="font-size:12px">${esc(c.buyerEmail)}</span></div>`:''}
       ${c.buyerLicense?`<div class="dp-item"><label>License #</label><span>${esc(c.buyerLicense)}</span></div>`:''}
       ${c.buyerAddress?`<div class="dp-item" style="grid-column:1/-1"><label>Address</label><span>${esc(c.buyerAddress)}</span></div>`:''}
-      ${c.dealPayment?`<div class="dp-item"><label>Payment</label><span>${c.dealPayment}</span></div>`:''}
-      ${c.dealType?`<div class="dp-item"><label>Deal Type</label><span>${c.dealType}</span></div>`:''}
+      ${c.dealPayment?`<div class="dp-item"><label>Payment</label><span>${esc(c.dealPayment)}</span></div>`:''}
+      ${c.dealType?`<div class="dp-item"><label>Deal Type</label><span>${esc(c.dealType)}</span></div>`:''}
     </div></div>`;
   }
   if(c.status==='Sold'&&c.dealNotes){
@@ -2337,7 +2470,7 @@ function renderDP(){
 
   const expRows=(c.expenses||[]).map((e,i)=>{
     const label=[e.vendor,e.desc].filter(Boolean).join(' — ')||e.category;
-    return`<div class="cost-row"><span class="cost-label indent" style="flex-direction:column;align-items:flex-start;gap:1px"><span style="display:flex;align-items:center;gap:6px">↳ <strong>${label}</strong>${c.status!=='Sold'?`<button class="exp-remove" onclick="delExp('${c.id}',${i})" title="Remove"><span class="ic ic-x"></span></button>`:''}</span><span style="font-size:11px;color:var(--text-3);padding-left:14px;display:flex;gap:6px;align-items:center">${e.category} ${paidChip(c,e,c.status!=='Sold'?`togglePaidBy('${c.id}',${i})`:'')}</span></span><span class="cost-amount">${fmt(e.amount)}</span></div>`;
+    return`<div class="cost-row"><span class="cost-label indent" style="flex-direction:column;align-items:flex-start;gap:1px"><span style="display:flex;align-items:center;gap:6px">↳ <strong>${esc(label)}</strong>${c.status!=='Sold'?`<button class="exp-remove" onclick="delExp('${c.id}',${i})" title="Remove"><span class="ic ic-x"></span></button>`:''}</span><span style="font-size:11px;color:var(--text-3);padding-left:14px;display:flex;gap:6px;align-items:center">${e.category} ${paidChip(c,e,c.status!=='Sold'?`togglePaidBy('${c.id}',${i})`:'')}</span></span><span class="cost-amount">${fmt(e.amount)}</span></div>`;
   }).join('');
 
   const qadd=c.status!=='Sold'?`<div class="qadd"><div class="qadd-label">+ Add Expense</div>${paidByHTML('qa_paid',c)}<div class="qadd-row">
@@ -2374,11 +2507,11 @@ function renderDP(){
   $('dpBody').innerHTML=`${dealRibbon}
     ${photoGallery}
     <div class="dp-section"><div class="dp-section-title"><span class="ic ic-car"></span>Vehicle Info</div><div class="dp-grid">
-      <div class="dp-item"><label>VIN</label><span style="font-family:'DM Mono',monospace;font-size:11px;letter-spacing:.3px">${c.vin||'—'}</span></div>
-      <div class="dp-item"><label>Color</label><span>${c.color||'—'}</span></div>
+      <div class="dp-item"><label>VIN</label><span style="font-family:'DM Mono',monospace;font-size:11px;letter-spacing:.3px">${esc(c.vin||'—')}</span></div>
+      <div class="dp-item"><label>Color</label><span>${esc(c.color||'—')}</span></div>
       <div class="dp-item"><label>Mileage</label><span>${c.mileage?Number(c.mileage).toLocaleString()+' mi':'—'}</span></div>
       <div class="dp-item"><label>Source</label><span>${c.source}${c.sourceName?' · '+esc(c.sourceName):''}</span></div>
-      <div class="dp-item"><label>Purchase Date</label><span>${c.purchaseDate||'—'}</span></div>
+      <div class="dp-item"><label>Purchase Date</label><span>${esc(c.purchaseDate||'—')}</span></div>
       <div class="dp-item"><label>Days in Stock</label><span>${daysIn(c.purchaseDate)}</span></div>
     </div>${c.notes?`<div class="dp-notes">${esc(c.notes)}</div>`:''}</div>
     ${buyerSection}
@@ -2428,8 +2561,8 @@ function renderVehiclePage(){
   $('vd-title').textContent=cname(c);
   const backMap={sold:'Sold Vehicles',inventory:'Inventory',dashboard:'Dashboard',pl:'P&L',vendors:'Vendors',bizexp:'Business Expenses',addexp:'Add Expense',money:'Portfolio'};
   $('vd-back-label').textContent=backMap[vdFromPage]||'Back';
-  $('vd-sub').innerHTML=`<span style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text-3)">${c.vin||''}</span>
-    ${c.stock?`<span style="margin-left:8px;font-size:12px;color:var(--text-2)">Stock: ${c.stock}</span>`:''}
+  $('vd-sub').innerHTML=`<span style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text-3)">${esc(c.vin||'')}</span>
+    ${c.stock?`<span style="margin-left:8px;font-size:12px;color:var(--text-2)">Stock: ${esc(c.stock)}</span>`:''}
     &nbsp;${c.status==='Sold'?'<span class="badge b-sold"><span class="b-dot" style="background:var(--green)"></span>Sold</span>':'<span class="badge b-active"><span class="b-dot" style="background:var(--blue)"></span>Active</span>'}`;
 
   // Action buttons
@@ -2441,6 +2574,7 @@ function renderVehiclePage(){
   if(c.status==='Sold'){
     acts+=`<button class="btn btn-dark" onclick="printBillOfSale('${c.id}')"><span class="ic ic-printer"></span> Bill of Sale</button>`;
     acts+=`<button class="btn btn-ghost" onclick="openEditDeal('${c.id}')"><span class="ic ic-edit"></span> Edit Deal</button>`;
+    if(isConsignCar(c))acts+=`<button class="btn btn-ghost" onclick="printConsignStatement(['${c.id}'])" title="PDF for the consignor: sale, costs, who paid what, and the split"><span class="ic ic-notes"></span> Statement</button>`;
   }
   acts+=`<button class="btn btn-ghost btn-icon btn-danger-ghost" onclick="delCar('${c.id}')" title="Delete vehicle" aria-label="Delete vehicle" data-danger><span class="ic ic-trash"></span></button>`;
   $('vd-actions').innerHTML=acts;
@@ -2489,15 +2623,17 @@ function renderVehiclePage(){
     <div class="card-head"><div class="card-title"><span class="ic ic-car"></span>Vehicle Info</div></div>
     <div class="vd-info-grid" style="padding:18px">
       <div class="vd-info-item"><label>Year</label><span>${c.year||'—'}</span></div>
-      <div class="vd-info-item"><label>Make</label><span>${c.make||'—'}</span></div>
-      <div class="vd-info-item"><label>Model</label><span>${c.model||'—'}</span></div>
-      <div class="vd-info-item"><label>Color</label><span>${c.color||'—'}</span></div>
+      <div class="vd-info-item"><label>Make</label><span>${esc(c.make||'—')}</span></div>
+      <div class="vd-info-item"><label>Model</label><span>${esc(c.model||'—')}</span></div>
+      <div class="vd-info-item"><label>Color</label><span>${esc(c.color||'—')}</span></div>
       <div class="vd-info-item"><label>Mileage</label><span>${c.mileage?Number(c.mileage).toLocaleString()+' mi':'—'}</span></div>
-      <div class="vd-info-item"><label>VIN</label><span style="font-family:'DM Mono',monospace;font-size:11px;letter-spacing:.4px">${c.vin||'—'}</span></div>
-      <div class="vd-info-item"><label>Stock #</label><span>${c.stock||'—'}</span></div>
+      <div class="vd-info-item"><label>VIN</label><span style="font-family:'DM Mono',monospace;font-size:11px;letter-spacing:.4px">${esc(c.vin||'—')}</span></div>
+      <div class="vd-info-item"><label>Stock #</label><span>${esc(c.stock||'—')}</span></div>
       <div class="vd-info-item"><label>Days in Stock</label><span>${daysIn(c.purchaseDate)}</span></div>
       <div class="vd-info-item"><label>Source</label><span>${c.source||'—'}${c.sourceName?' · '+esc(c.sourceName):''}</span></div>
-      <div class="vd-info-item"><label>Purchase Date</label><span>${c.purchaseDate||'—'}</span></div>
+      <div class="vd-info-item"><label>Purchase Date</label><span>${esc(c.purchaseDate||'—')}</span></div>
+      ${c.status!=='Sold'?`<div class="vd-info-item"><label>Asking Price</label><span>${c.askPrice?fmt(c.askPrice):'<span style="color:var(--text-3)">Not set</span>'}</span></div>
+      <div class="vd-info-item"><label>Floor Price</label><span>${c.floorPrice?fmt(c.floorPrice)+(Number(c.floorPrice)<allIn(c)?' <span style="color:var(--red);font-size:12px">below cost</span>':''):'<span style="color:var(--text-3)">Not set</span>'}</span></div>`:''}
     </div>
     ${c.notes?`<div style="padding:0 18px 18px"><div style="background:var(--bg);border-radius:var(--r-sm);padding:12px;font-size:13px;color:var(--text-2);line-height:1.5">${esc(c.notes)}</div></div>`:''}
   </div>`;
@@ -2561,8 +2697,8 @@ function renderVehiclePage(){
     const payRows=(c.dealPayments||[]).map((p,i)=>`
       <div style="display:flex;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--border)">
         <div style="display:flex;align-items:center;gap:10px">
-          <span style="font-size:11px;color:var(--text-3)">${p.date||''}</span>
-          <span style="font-size:11px;background:var(--bg);padding:2px 8px;border-radius:12px;border:1px solid var(--border)">${p.method||'Cash'}</span>
+          <span style="font-size:11px;color:var(--text-3)">${esc(p.date||'')}</span>
+          <span style="font-size:11px;background:var(--bg);padding:2px 8px;border-radius:12px;border:1px solid var(--border)">${esc(p.method||'Cash')}</span>
         </div>
         <div style="display:flex;align-items:center;gap:8px">
           <span style="font-weight:600;color:var(--green)">${fmt(p.amount)}</span>
@@ -2577,13 +2713,13 @@ function renderVehiclePage(){
       <div class="vd-info-grid" style="padding:18px">
         <div class="vd-info-item"><label>Buyer</label><span>${esc(c.buyer||'—')}</span></div>
         <div class="vd-info-item"><label>Sale Price</label><span>${fmt(c.salePrice)}</span></div>
-        <div class="vd-info-item"><label>Date Sold</label><span>${c.soldDate||'—'}</span></div>
-        <div class="vd-info-item"><label>Deal Type</label><span>${c.dealType||'—'}</span></div>
-        <div class="vd-info-item"><label>Payment Method</label><span>${c.dealPayment||'—'}</span></div>
+        <div class="vd-info-item"><label>Date Sold</label><span>${esc(c.soldDate||'—')}</span></div>
+        <div class="vd-info-item"><label>Deal Type</label><span>${esc(c.dealType||'—')}</span></div>
+        <div class="vd-info-item"><label>Payment Method</label><span>${esc(c.dealPayment||'—')}</span></div>
         ${(c.dealPayment==='Consignment'||c.source==='Consignment')&&c.consignorName?`<div class="vd-info-item"><label>Consignor</label><span style="font-weight:500">${esc(c.consignorName)||esc(c.sourceName)||'—'}</span></div>`:''}
         ${(c.dealPayment==='Consignment'||c.source==='Consignment')&&(c.consignorFeeValue||c.consignorFeeType==='split')?`<div class="vd-info-item"><label>Consignor Fee</label><span>${c.consignorFeeType==='split'?'50/50 Profit Split':c.consignorFeeType==='pct'?(c.consignorFeeValue||0)+'% of sale':'Flat '+fmt(c.consignorFeeValue||0)} <span style="color:var(--red);font-weight:600">→ ${fmt(consignorAmount(c))}</span></span></div>`:''}
-        <div class="vd-info-item"><label>Sold As</label><span>${c.vehicleSoldAs||'—'}</span></div>
-        ${c.dealCondition?`<div class="vd-info-item"><label>Condition</label><span>${c.dealCondition}</span></div>`:''}
+        <div class="vd-info-item"><label>Sold As</label><span>${esc(c.vehicleSoldAs||'—')}</span></div>
+        ${c.dealCondition?`<div class="vd-info-item"><label>Condition</label><span>${esc(c.dealCondition)}</span></div>`:''}
         ${c.buyerContact2?`<div class="vd-info-item"><label>Contact</label><span>${esc(c.buyerContact2)}</span></div>`:''}
         ${c.buyerPhone?`<div class="vd-info-item"><label>Phone</label><span>${esc(c.buyerPhone)}</span></div>`:''}
         ${c.buyerEmail?`<div class="vd-info-item"><label>Email</label><span style="font-size:12px">${esc(c.buyerEmail)}</span></div>`:''}
@@ -3006,8 +3142,8 @@ function renderPaymentSection(){
   // Payment rows
   $('dealPaymentsList').innerHTML=tempDealPayments.length?tempDealPayments.map(p=>`
     <div style="display:flex;align-items:center;justify-content:space-between;padding:7px 10px;background:var(--bg);border-radius:var(--r-sm);margin-bottom:5px;font-size:13px">
-      <span style="color:var(--text-3);min-width:95px">${p.date||'—'}</span>
-      <span style="color:var(--text-2)">${p.method}</span>
+      <span style="color:var(--text-3);min-width:95px">${esc(p.date||'—')}</span>
+      <span style="color:var(--text-2)">${esc(p.method)}</span>
       <span style="font-weight:700;font-variant-numeric:tabular-nums;color:var(--green)">+${fmt(p.amount)}</span>
       <button onclick="removeDealPayment('${p.id}')" style="background:none;border:none;color:var(--text-3);cursor:pointer;font-size:14px;padding:0 4px"><span class="ic ic-x"></span></button>
     </div>`).join(''):'<div style="color:var(--text-3);font-size:12px;font-style:italic;padding:4px 0">No payments recorded yet</div>';
@@ -3024,7 +3160,7 @@ function renderPaymentSection(){
 
 function openAddVehicle(){
   editId=null;$('vModalTitle').textContent='Add Vehicle';
-  ['f_vin','f_stock','f_year','f_make','f_model','f_color','f_mileage','f_srcname','f_price','f_pack','f_notes'].forEach(id=>$(id).value='');
+  ['f_vin','f_stock','f_year','f_make','f_model','f_color','f_mileage','f_srcname','f_price','f_pack','f_ask','f_floor','f_notes'].forEach(id=>$(id).value='');
   $('f_src').value='Auction';$('f_date').value=todayLocal();
   $('f_ptype').value='Cash';$('f_ptype_row').style.display='';
   $('f_consign_row').style.display='none';
@@ -3042,7 +3178,7 @@ function openEditVehicle(id){
   $('f_make').value=c.make||'';$('f_model').value=c.model||'';$('f_color').value=c.color||'';
   $('f_mileage').value=c.mileage||'';$('f_src').value=c.source||'Auction';
   $('f_srcname').value=c.sourceName||'';$('f_date').value=c.purchaseDate||'';
-  $('f_price').value=c.price||'';$('f_pack').value=c.packFee||'';
+  $('f_price').value=c.price||'';$('f_pack').value=c.packFee||'';$('f_ask').value=c.askPrice||'';$('f_floor').value=c.floorPrice||'';
   $('f_ptype').value=(c.purchaseType&&c.purchaseType!=='Consignment')?c.purchaseType:'Cash';
   $('f_notes').value=c.notes||'';
   $('f_consign_type').value=c.consignorFeeType||'flat';
@@ -3116,6 +3252,8 @@ function saveVehicle(){
     purchaseDate:$('f_date').value,
     price,
     packFee:parseFloat($('f_pack').value)||0,
+    askPrice:posNum($('f_ask').value,'')||'',
+    floorPrice:posNum($('f_floor').value,'')||'',
     notes:$('f_notes').value.trim(),
     expenses:getExps(),
     photos:[...pendingPhotos],
@@ -3185,7 +3323,7 @@ function filterBuyers(q){
   if(filtered.length){
     html=filtered.map((b,i)=>`
       <div class="buyer-opt" onmousedown="selectBuyer(${i},'${encodeURIComponent(JSON.stringify(b))}')">
-        <div class="buyer-opt-name">${b.name}</div>
+        <div class="buyer-opt-name">${esc(b.name)}</div>
         <div class="buyer-opt-sub">${[b.phone,b.address].filter(Boolean).join(' · ')}</div>
       </div>`).join('');
   }
@@ -3221,7 +3359,7 @@ function openDeal(preId){
   const active=cars.filter(c=>c.status!=='Sold');
   $('dealPicker').innerHTML=active.length?active.map(c=>`
     <div class="vpick-item ${c.id===preId?'sel':''}" onclick="pickCar('${c.id}',this)">
-      <span class="vpi-stk">${c.stock||'—'}</span>
+      <span class="vpi-stk">${esc(c.stock||'—')}</span>
       <span class="vpi-name">${cname(c)}</span>
       <span class="vpi-cost">${fmt(allIn(c))}</span>
     </div>`).join(''):'<div class="empty" style="padding:20px">No active inventory</div>';
@@ -4064,9 +4202,9 @@ function aeVehicleCard(c){
   const expRows=exps.length?exps.map(e=>`
     <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px">
       <div>
-        <span style="font-weight:600;color:var(--text)">${e.vendor||e.category||'Expense'}</span>
-        ${e.desc?`<span style="color:var(--text-3);margin-left:6px">— ${e.desc}</span>`:''}
-        <div style="font-size:11px;color:var(--text-3);margin-top:1px;display:flex;gap:6px;align-items:center">${e.category||''} ${paidChip(c,e)}</div>
+        <span style="font-weight:600;color:var(--text)">${esc(e.vendor||e.category||'Expense')}</span>
+        ${e.desc?`<span style="color:var(--text-3);margin-left:6px">— ${esc(e.desc)}</span>`:''}
+        <div style="font-size:11px;color:var(--text-3);margin-top:1px;display:flex;gap:6px;align-items:center">${esc(e.category||'')} ${paidChip(c,e)}</div>
       </div>
       <span style="font-variant-numeric:tabular-nums;font-weight:600;color:var(--text)">$${parseFloat(e.amount||0).toLocaleString('en-US',{minimumFractionDigits:2})}</span>
     </div>`).join(''):`<div style="color:var(--text-3);font-size:13px;padding:10px 0">No expenses yet</div>`;
@@ -4078,8 +4216,8 @@ function aeVehicleCard(c){
           ${statusBadge}
         </div>
         <div style="display:flex;gap:16px;font-size:12px;color:var(--text-3)">
-          <span><span class="ic ic-clipboard"></span> Stock: <strong style="color:var(--text)">${c.stock||'—'}</strong></span>
-          <span><span class="ic ic-key"></span> VIN: <strong style="font-family:monospace;color:var(--text)">${c.vin||'—'}</strong></span>
+          <span><span class="ic ic-clipboard"></span> Stock: <strong style="color:var(--text)">${esc(c.stock||'—')}</strong></span>
+          <span><span class="ic ic-key"></span> VIN: <strong style="font-family:monospace;color:var(--text)">${esc(c.vin||'—')}</strong></span>
           <span><span class="ic ic-wallet"></span> All-In: <strong style="color:var(--text)">${fmt(allIn(c))}</strong></span>
         </div>
       </div>
@@ -4317,7 +4455,7 @@ function renderBizExp(){
             <tbody>
               ${list.map(e=>`
                 <tr>
-                  <td style="color:var(--text-3);font-size:12px;white-space:nowrap">${e.date}</td>
+                  <td style="color:var(--text-3);font-size:12px;white-space:nowrap">${esc(e.date)}</td>
                   <td><strong>${esc(e.desc)}</strong>${e.auto?` <span style="font-size:10px;background:var(--blue-bg);color:var(--blue);border-radius:4px;padding:1px 5px;font-weight:700;vertical-align:middle"><span class="ic ic-repeat"></span> AUTO</span>`:''}${e.notes?`<div style="font-size:11px;color:var(--text-3);margin-top:2px">${esc(e.notes)}</div>`:''}</td>
                   <td><span class="badge" style="background:var(--purple-bg);color:var(--purple);font-size:11px">${esc(e.cat)}</span></td>
                   <td style="font-size:13px;color:var(--text-2)">${esc(e.vendor)||'—'}</td>
@@ -4547,6 +4685,7 @@ function renderDash(){
       return`<div class="stat-card" style="--stat-accent:${c};cursor:pointer" onclick="plMonth='${M.m}';nav('pl',$('nb-pl'))" title="Open this month's P&L"><div class="stat-icon" style="background:${cb};color:${c}"><span class="ic ic-trend"></span></div><div class="stat-label">Net Profit · ${mo}</div><div class="stat-value" style="color:${c}">${M.net>=0?'+':'−'}${fmtShort(Math.abs(M.net))}</div><div class="stat-meta">${M.n} sold · after ${fmtShort(M.overhead)} business exp.</div></div>`;})()}
     <div class="stat-card" style="--stat-accent:${netProfit>=0?'var(--green)':'var(--red)'};cursor:pointer" onclick="nav('sold',$('nb-sold'))" title="Profit on every car sold, before business expenses"><div class="stat-icon" style="background:${netProfit>=0?'var(--green-bg)':'var(--red-bg)'};color:${netProfit>=0?'var(--green)':'var(--red)'}"><span class="ic ic-dollar"></span></div><div class="stat-label">Profit on Cars · All Time</div><div class="stat-value" style="color:${netProfit>=0?'var(--green)':'var(--red)'}">${netProfit>=0?'+':'−'}${fmtShort(Math.abs(netProfit))}</div><div class="stat-meta">${hasOutstanding?`<span style="color:var(--gold);font-weight:600">${fmt(outstandingBal)} still owed</span>`:`${sold.length} sold · ${fmtShort(totSales)} revenue`}</div></div>`;
 
+  if($('dashToday'))$('dashToday').innerHTML=todayHTML(act,sold);
   if($('dashAging'))$('dashAging').innerHTML=agingAlertHTML(act);
   $('dashInv').innerHTML=act.slice(0,6).map(c=>`<tr class="clickable" onclick="openVehiclePage('${c.id}','dashboard')"><td><strong>${esc(cname(c))}</strong></td><td><span style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text-3)">${esc(c.stock)||'—'}</span></td><td><strong>${fmt(allIn(c))}</strong></td><td>${daysIn(c.purchaseDate,true)}</td></tr>`).join('')||`<tr><td colspan="4"><div class="empty"><div class="empty-icon"><span class="ic ic-car"></span></div><div class="empty-title">No vehicles yet</div><div class="empty-sub">Add your first vehicle to get started</div><button class="btn btn-dark" onclick="openAddVehicle()">+ Add Vehicle</button></div></td></tr>`;
 
@@ -4613,6 +4752,7 @@ function renderInventory(){
         <div class="vcard-item vi-allin"><label>All-In Cost</label><span class="gold">${fmt(allIn(c))}</span></div>
         <div class="vcard-item vi-days"><label>Days In</label><span>${daysIn(c.purchaseDate,true)}</span></div>
       </div>
+      ${priceLineHTML(c)}${daysBarHTML(c)}
       ${c.sourceName&&c.source!=='Consignment'?`<div style="font-size:11px;color:var(--text-3);margin-bottom:10px"><span class="ic ic-pin vcard-meta-ic"></span>${esc(c.sourceName)}</div>`:''}
       ${(()=>{const{done,total,pct}=reconStats(c);return`<div class="vcard-recon"><span class="vcard-recon-label${done===total?' complete':''}"><span class="ic ic-wrench vcard-meta-ic"></span>${done}/${total}</span><div class="vcard-recon-bar"><div class="vcard-recon-bar-fill" style="width:${pct}%"></div></div></div>`;})()}
       <div class="vcard-actions" onclick="event.stopPropagation()">
@@ -4734,12 +4874,13 @@ function renderPL(){
         ${Object.entries(S.overByCat).sort((a,b)=>b[1]-a[1]).map(([k,v])=>row(esc(k),neg(v),'indent-row')).join('')||row('<span class="pl-note">No business expenses this month</span>','—','indent-row')}
         ${row(`Net ${S.net>=0?'profit':'loss'}`,`${S.net<0?'−':''}${fmt(Math.abs(S.net))}`,'total-row',` style="color:${S.net>=0?'var(--green)':'var(--red)'}"`)}
       </div></div>
-      <div class="card"><div class="card-head"><div class="card-title">Revenue Breakdown</div></div><div style="padding:6px 8px">
+      ${S.n?'':`<div class="card pl-empty"><div class="empty"><div class="empty-icon"><span class="ic ic-car"></span></div><div class="empty-title">No cars sold in ${fmtMo(plMonth)} yet</div><div class="empty-sub">${plMonth===todayLocal().slice(0,7)?'When you record a deal it shows up here with its profit.':'Nothing was sold this month.'}</div>${plMonth===todayLocal().slice(0,7)?'<button class="btn btn-dark" onclick="openDeal()"><span class="ic ic-deal"></span> Record Deal</button>':''}</div></div>`}
+      <div class="card"${S.n?'':' style="display:none"'}><div class="card-head"><div class="card-title">Revenue Breakdown</div></div><div style="padding:6px 8px">
         ${S.ms.map(c=>`<div class="cost-row clickable" onclick="openVehiclePage('${c.id}','dashboard')"><span class="cost-label">${esc(cname(c))} <span style="color:var(--text-3);font-size:11px">(${esc(c.stock||'')})</span></span><span class="cost-amount">${fmt(c.salePrice)}</span></div>`).join('')||row('<span class="pl-note">No sales this month</span>','—')}
         ${row('Total Revenue',fmt(S.rev),'total-row',' style="color:var(--green)"')}
       </div></div>
     </div>
-    <div class="card"><div class="card-head"><div class="card-title">Vehicles Sold — ${fmtMo(plMonth)}</div></div>
+    <div class="card"${S.n?'':' style="display:none"'}><div class="card-head"><div class="card-title">Vehicles Sold — ${fmtMo(plMonth)}</div>${S.ms.some(isConsignCar)?`<button class="btn btn-ghost btn-sm" onclick="printConsignStatement(null,'${plMonth}')"><span class="ic ic-notes"></span> Consignor statement</button>`:''}</div>
       <div class="tbl-wrap"><table><thead><tr><th>Stock #</th><th>Vehicle</th><th>Buyer</th><th>All-In Cost</th><th>Sale Price</th><th>Profit / Loss</th></tr></thead>
       <tbody>${S.ms.map(c=>{const pr=profit(c),co=consignorAmount(c);return`<tr class="clickable" onclick="openVehiclePage('${c.id}','dashboard')"><td style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text-3)">${esc(c.stock||'—')}</td><td><strong>${esc(cname(c))}</strong></td><td>${esc(c.buyer||'—')}</td><td>${fmt(allIn(c))}${co?`<div class="pl-note">+ ${fmt(co)} consignor</div>`:''}</td><td>${fmt(c.salePrice)}</td><td><span class="badge ${pr>=0?'b-profit':'b-loss'}">${pr>=0?'+':''}${fmt(pr)}</span></td></tr>`;}).join('')||'<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text-3)">No sales this month</td></tr>'}</tbody>
       ${S.n?`<tfoot><tr class="pl-tfoot"><td colspan="3">Total · ${S.n} car${S.n!==1?'s':''}</td><td>${fmt(S.carCost+S.consign)}</td><td>${fmt(S.rev)}</td><td><span class="badge ${S.gross>=0?'b-profit':'b-loss'}">${S.gross>=0?'+':''}${fmt(S.gross)}</span></td></tr></tfoot>`:''}
@@ -4762,9 +4903,106 @@ function agingAlertHTML(act){
       <div class="aging-sub">${fmtShort(tied)} tied up${over90?` · ${over90} over 90 days`:''}</div></div>
       <button class="btn btn-ghost btn-sm" onclick="showAged()">View all →</button>
     </div>
-    <div class="aging-list">${aged.slice(0,6).map(c=>`<button class="aging-row" onclick="openVehiclePage('${c.id}','dashboard')"><span class="aging-name">${esc(cname(c))}</span><span class="aging-cost">${fmtShort(allIn(c))}</span>${daysIn(c.purchaseDate,true)}</button>`).join('')}</div>
+    <div class="aging-list">${aged.slice(0,6).map(c=>`<button class="aging-row" onclick="openVehiclePage('${c.id}','dashboard')"><span class="aging-name">${esc(cname(c))}</span><span class="aging-cost">${fmtShort(allIn(c))}</span>${agingTip(c)}${daysIn(c.purchaseDate,true)}</button>`).join('')}</div>
   </div>`;
 }
+// ── PRICES, DAYS BAR, TODAY LIST, AGING TIPS ──
+function priceLineHTML(c){
+  if(!c.askPrice&&!c.floorPrice)return'';
+  const ai=allIn(c),parts=[];
+  if(c.askPrice){const m=Number(c.askPrice)-ai;parts.push(`Asking <b>${fmtShort(c.askPrice)}</b> <span class="${m>=0?'pl-up':'pl-down'}">${m>=0?'+':'−'}${fmtShort(Math.abs(m))}</span>`);}
+  if(c.floorPrice)parts.push(`Floor <b>${fmtShort(c.floorPrice)}</b>`);
+  return`<div class="vcard-price">${parts.join(' · ')}</div>`;
+}
+function daysBarHTML(c){
+  const d=daysNum(c.purchaseDate);if(d==null||isNaN(d))return'';
+  const pct=Math.min(100,Math.round(d/90*100)),cls=d>=AGED_DAYS?'red':d>=45?'amber':'';
+  return`<div class="days-bar ${cls}" title="${d} days in stock (red at ${AGED_DAYS})"><span style="width:${pct}%"></span></div>`;
+}
+function agingTip(c){
+  const d=daysNum(c.purchaseDate),ask=Number(c.askPrice||0);
+  if(!ask)return`<span class="aging-tip" title="Add an asking price on this car">Set price</span>`;
+  const cut=d>=90?.10:.05,to=Math.round(ask*(1-cut)/50)*50;
+  return`<span class="aging-tip" title="${d>=90?'90+':'60+'} days: try about ${cut*100}% off the asking price">Try ${fmtShort(to)}</span>`;
+}
+function nextDue(r){
+  const t=new Date(todayLocal()+'T00:00:00'),day=Math.min(28,Math.max(1,Number(r.day||1)));
+  const cur=todayLocal().slice(0,7);
+  const posted=bizExps.some(e=>e.recurId===r.id&&e.date&&e.date.startsWith(cur));
+  let d=new Date(t.getFullYear(),t.getMonth(),day);
+  if(posted||d<t)d=new Date(t.getFullYear(),t.getMonth()+1,day);
+  return d;
+}
+function todayHTML(act,sold){
+  const t=new Date(todayLocal()+'T00:00:00'),wk=new Date(t);wk.setDate(wk.getDate()+7);
+  const ship=act.filter(c=>daysNum(c.purchaseDate)<=14&&!((c.recon||{}).transport)).sort((a,b)=>daysNum(b.purchaseDate)-daysNum(a.purchaseDate));
+  const owed=sold.filter(c=>c.dealPayments&&c.dealPayments.length&&dealBalance(c)>0.005).sort((a,b)=>dealBalance(b)-dealBalance(a));
+  const bills=recurringExps.filter(r=>r.active!==false).map(r=>({r,d:nextDue(r)})).filter(x=>x.d<=wk).sort((a,b)=>a.d-b.d);
+  if(!ship.length&&!owed.length&&!bills.length)return'';
+  const md=d=>d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
+  const sec=(icon,title,items,more)=>items.length?`<div class="today-sec"><div class="today-sec-title"><span class="ic ic-${icon}"></span>${title}</div>${items.join('')}${more>0?`<div class="today-more">+${more} more</div>`:''}</div>`:'';
+  const row=(onclick,name,right)=>`<button class="today-row" onclick="${onclick}"><span class="today-name">${name}</span><span class="today-right">${right}</span></button>`;
+  return`<div class="card today-card"><div class="card-head"><div><div class="card-title">Today</div><div class="card-sub">${t.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})}</div></div></div>
+    <div class="today-grid">
+      ${sec('truck','Needs transport',ship.slice(0,4).map(c=>row(`openVehiclePage('${c.id}','dashboard')`,esc(cname(c)),daysIn(c.purchaseDate,true))),ship.length-4)}
+      ${sec('wallet','Waiting on payment',owed.slice(0,4).map(c=>row(`openVehiclePage('${c.id}','dashboard')`,esc(cname(c))+(c.buyer?` <span class="today-sub">${esc(c.buyer)}</span>`:''),`<b>${fmt(dealBalance(c))}</b>`)),owed.length-4)}
+      ${sec('repeat','Bills due this week',bills.slice(0,4).map(x=>row(`openRecurringMgr()`,esc(x.r.desc||'Recurring'),`${fmt(x.r.amount)} <span class="today-sub">${md(x.d)}</span>`)),bills.length-4)}
+    </div></div>`;
+}
+function weeklyAgingNudge(){
+  try{
+    const act=cars.filter(c=>c.status!=='Sold'),aged=act.filter(c=>daysNum(c.purchaseDate)>=AGED_DAYS);
+    if(!aged.length)return;
+    const last=Number(localStorage.getItem('orionAgingNudge')||0);
+    if(Date.now()-last<6*86400000)return;
+    localStorage.setItem('orionAgingNudge',String(Date.now()));
+    const tied=aged.reduce((s,c)=>s+allIn(c),0);
+    toast(`Weekly check: ${aged.length} car${aged.length!==1?'s':''} over ${AGED_DAYS} days (${fmtShort(tied)} tied up). Review prices on the Dashboard.`,'info',9000);
+  }catch(e){}
+}
+
+// ── CONSIGNOR STATEMENT (PDF) ──
+function printConsignStatement(ids,month){
+  if(!window.jspdf){toast('PDF tool not loaded — check your connection','er');return;}
+  let list=ids?cars.filter(c=>ids.includes(c.id)):cars.filter(c=>c.status==='Sold'&&isConsignCar(c)&&(c.soldDate||'').startsWith(month));
+  list=list.filter(c=>c.status==='Sold').sort((a,b)=>(a.soldDate||'').localeCompare(b.soldDate||''));
+  if(!list.length){toast('No sold consignment cars to put on a statement','er');return;}
+  const{jsPDF}=window.jspdf,doc=new jsPDF({unit:'pt',format:'letter'});
+  const W=612,M=48;let y=M;
+  const who=[...new Set(list.map(consignorLabel))];
+  const money=v=>(v<0?'-':'')+'$'+Math.abs(Number(v)||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const need=h=>{if(y+h>792-M){doc.addPage();y=M;}};
+  const line=(label,val,o={})=>{need(16);doc.setFont('helvetica',o.bold?'bold':'normal');doc.setFontSize(o.size||10);doc.setTextColor(o.muted?120:30);doc.text(label,M+(o.indent||0),y);if(val!=null)doc.text(val,W-M,y,{align:'right'});y+=o.gap||15;};
+  const rule=()=>{need(10);doc.setDrawColor(220);doc.line(M,y-6,W-M,y-6);y+=4;};
+  doc.setFont('helvetica','bold');doc.setFontSize(18);doc.setTextColor(26,48,86);doc.text('Orion One',M,y);
+  doc.setFontSize(10);doc.setFont('helvetica','normal');doc.setTextColor(120);doc.text('Consignment Statement',W-M,y,{align:'right'});y+=22;
+  line('Consignor: '+who.join(', '),null,{bold:true,size:11});
+  line(month?'Period: '+fmtMo(month):'Vehicle sold '+(list[0].soldDate||''),null,{muted:true});
+  line('Prepared '+new Date().toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}),null,{muted:true,gap:22});
+  let totDue=0,totKeep=0,totSale=0;
+  list.forEach(c=>{
+    const exps=c.expenses||[],theirs=exps.filter(isConsignorExp),mine=exps.filter(e=>!isConsignorExp(e));
+    const sale=Number(c.salePrice||0),gross=sale-allIn(c),share=consignorAmount(c),back=consignorPaid(c),due=back+share,keep=orionMoney(c)+profit(c);
+    totDue+=due;totKeep+=keep;totSale+=sale;
+    need(140);doc.setFillColor(241,245,249);doc.rect(M,y-12,W-2*M,22,'F');
+    line(cname(c)+'   ·   Stock '+(c.stock||'-')+'   ·   VIN '+(c.vin||'-'),null,{bold:true,gap:22});
+    line('Sold '+(c.soldDate||'-')+(c.buyer?' to '+c.buyer:''),money(sale),{bold:true});
+    line('Purchase price (paid by '+consignorLabel(c)+')',money(c.price),{indent:12});
+    theirs.forEach(e=>line(([e.vendor,e.desc].filter(Boolean).join(' - ')||e.category||'Expense')+' (paid by '+consignorLabel(c)+')',money(e.amount),{indent:12}));
+    mine.forEach(e=>line(([e.vendor,e.desc].filter(Boolean).join(' - ')||e.category||'Expense')+' (paid by Orion One)',money(e.amount),{indent:12}));
+    if(Number(c.packFee))line('Pack fee (Orion One)',money(c.packFee),{indent:12});
+    rule();
+    line('Profit after all costs',money(gross),{bold:true});
+    line(c.consignorFeeType==='split'?consignorLabel(c)+' share (50%)':c.consignorFeeType==='pct'?consignorLabel(c)+' fee ('+c.consignorFeeValue+'% of sale)':consignorLabel(c)+' flat fee',money(share),{indent:12});
+    line('Paid back to '+consignorLabel(c)+' (purchase + their expenses)',money(back),{indent:12});
+    line('Total due to '+consignorLabel(c),money(due),{bold:true});
+    line('Orion One keeps (its expenses back + its profit)',money(keep),{muted:true,gap:24});
+  });
+  if(list.length>1){need(60);rule();line('Total sales ('+list.length+' cars)',money(totSale),{bold:true});line('Total due to '+who.join(', '),money(totDue),{bold:true,size:12});line('Orion One keeps',money(totKeep),{muted:true});}
+  doc.save(`Consignment-Statement-${(month||list[0].stock||'car')}.pdf`.replace(/[^\w.-]+/g,'-'));
+  toast('Statement downloaded');
+}
+
 function showAged(){nav('inventory',$('nb-inventory'));if($('invSort'))$('invSort').value='days';if($('mt-inventory'))mobTabActive($('mt-inventory'));invChipFilter('aged');}
 
 // ── P&L 12-MONTH CHART ──
