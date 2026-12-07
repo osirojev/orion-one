@@ -885,6 +885,10 @@ tfoot tr:hover td{background:#f0f7ff}
       <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z"/></svg>
       <span>1099 / Vendors</span>
     </button>
+    <button class="nav-btn" id="nb-backup" onclick="openBackup()">
+      <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+      <span>Backup</span>
+    </button>
   </div>
   <div class="sidebar-bottom">
     <div class="user-pill" id="userPill" onclick="signOut()" title="Sign out">
@@ -1165,12 +1169,37 @@ tfoot tr:hover td{background:#f0f7ff}
         <button class="btn btn-ghost" style="justify-content:flex-start;gap:12px;padding:14px 16px;font-size:15px" onclick="closeModal('mMobMore');exportCSV()">
           ⬇ <span>Export CSV</span>
         </button>
+        <button class="btn btn-ghost" style="justify-content:flex-start;gap:12px;padding:14px 16px;font-size:15px" onclick="closeModal('mMobMore');openBackup()">
+          💾 <span>Backup &amp; Restore</span>
+        </button>
         <div style="border-top:1px solid var(--border);margin:4px 0"></div>
         <button class="btn btn-ghost" style="justify-content:flex-start;gap:12px;padding:14px 16px;font-size:15px;color:var(--red)" onclick="closeModal('mMobMore');signOut()">
           👋 <span>Sign Out</span>
         </button>
         <div style="text-align:center;font-size:11px;color:var(--text-3);padding-top:4px" id="mobUserEmail"></div>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ BACKUP MODAL ══════════ -->
+<div class="modal-overlay" id="mBackup">
+  <div class="modal" style="max-width:520px">
+    <div class="modal-head">
+      <div><div class="modal-title">Backup &amp; Restore</div><div class="modal-sub" id="backupLast">Keep your own copy of Orion One's records</div></div>
+      <button class="close-btn" onclick="closeModal('mBackup')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="font-size:13px;color:var(--text-2);line-height:1.55;margin-bottom:14px">
+        <b>Download backup</b> saves one file with every car, expense, payment, deal, business expense, recurring expense and money in/out entry. Keep it somewhere safe (computer, Google Drive). Do it every week or so.
+      </div>
+      <button class="btn btn-dark" style="width:100%;justify-content:center;padding:12px" onclick="downloadBackup()">⬇ Download backup</button>
+      <div style="border-top:1px solid var(--border);margin:18px 0 14px"></div>
+      <div style="font-size:13px;color:var(--text-2);line-height:1.55;margin-bottom:10px">
+        <b>Restore</b> puts records from a backup file back. Records in the file replace the same records in the app; anything not in the file is kept, nothing is deleted. Photos stay in storage and are not inside the file.
+      </div>
+      <input type="file" id="backupFile" accept=".json,application/json" style="display:none" onchange="restoreBackupFile(this)">
+      <button class="btn btn-ghost" style="width:100%;justify-content:center;padding:12px" onclick="$('backupFile').click()">⬆ Restore from a backup file…</button>
     </div>
   </div>
 </div>
@@ -1677,26 +1706,143 @@ function changedRows(table, list){
   for(const r of list){ const j = JSON.stringify(r); if(synced[table].get(r.id)!==j) out.push({r, j}); }
   return out;
 }
-async function save(){
+// Key-order-independent JSON (the database reorders object keys), used to compare versions
+function canon(v){
+  if(Array.isArray(v))return '['+v.map(canon).join(',')+']';
+  if(v&&typeof v==='object')return '{'+Object.keys(v).filter(k=>v[k]!==undefined).sort().map(k=>JSON.stringify(k)+':'+canon(v[k])).join(',')+'}';
+  return JSON.stringify(v===undefined?null:v);
+}
+const TABLE_LABEL={cars:'car',biz_exps:'expense',recurring_exps:'recurring expense'};
+function recLabel(t,r){return t==='cars'?cname(r):(r.desc||r.note||TABLE_LABEL[t]||'record');}
+const pendingConflicts=new Set();
+// Saves run one after another, so a save never checks against a half-finished earlier save
+let saveChain=Promise.resolve();
+function save(){saveChain=saveChain.then(saveNow,saveNow);return saveChain;}
+async function upsertRows(t,rows){
+  const res=await _supa.from(t).upsert(rows.map(({r})=>({id:r.id,user_id:currentUser.id,data:r})),{onConflict:'id'});
+  if(!res.error)rows.forEach(({r,j})=>synced[t].set(r.id,j));
+  return res;
+}
+async function saveNow(){
   if(!currentUser) return;
   cars.forEach(stripTags); bizExps.forEach(stripTags); recurringExps.forEach(stripTags);
   capitalMoves.forEach(stripTags);
   const work = [['cars',cars],['biz_exps',[...bizExps,...capitalMoves]],['recurring_exps',recurringExps]]
-    .map(([t,list])=>[t, changedRows(t,list)]).filter(([,rows])=>rows.length);
+    .map(([t,list])=>[t, changedRows(t,list).filter(({r})=>!pendingConflicts.has(t+':'+r.id))]).filter(([,rows])=>rows.length);
   if(!work.length) return;
   syncStart();
+  const conflicts=[];
   try {
-    const results = await Promise.all(work.map(([t,rows])=>
-      _supa.from(t).upsert(rows.map(({r})=>({id:r.id,user_id:currentUser.id,data:r})),{onConflict:'id'})
-        .then(res=>{ if(!res.error) rows.forEach(({r,j})=>synced[t].set(r.id,j)); return res; })
-    ));
+    // Before overwriting, check nobody changed (or deleted) these records on another device since we loaded them
+    for(const w of work){
+      const [t,rows]=w;
+      const known=rows.filter(({r})=>synced[t].has(r.id));
+      if(!known.length)continue;
+      const {data:srv,error}=await _supa.from(t).select('id,data').eq('user_id',currentUser.id).in('id',known.map(({r})=>r.id));
+      if(error)throw error;
+      const sm=new Map((srv||[]).map(x=>[x.id,x.data]));
+      w[1]=rows.filter(row=>{
+        const snap=synced[t].get(row.r.id);if(snap===undefined)return true;
+        const s=sm.get(row.r.id);
+        if(s===undefined){conflicts.push({t,row,server:null});return false;}
+        if(canon(stripTags(s))!==canon(JSON.parse(snap))){conflicts.push({t,row,server:stripTags(s)});return false;}
+        return true;
+      });
+    }
+    const results = await Promise.all(work.filter(([,rows])=>rows.length).map(([t,rows])=>upsertRows(t,rows)));
     // Supabase returns errors instead of throwing — surface them so failed saves are never silent
     // (failed rows keep their old snapshot, so the next save retries them)
     const bad = results.find(r=>r&&r.error);
     if(bad) throw bad.error;
   } catch(e){ toast('Sync error — check connection','er'); console.error(e); }
   finally{ syncEnd(); }
+  if(conflicts.length)askConflicts(conflicts);
 }
+function askConflicts(list){
+  list.forEach(c=>pendingConflicts.add(c.t+':'+c.row.r.id));
+  const names=list.map(c=>recLabel(c.t,c.row.r)+(c.server?'':' (deleted there)')).slice(0,4).join(', ')+(list.length>4?` and ${list.length-4} more`:'');
+  customConfirm({title:'Changed on another device',icon:'🔄',okLabel:'Keep my version',okClass:'btn-dark',cancelLabel:'Use the other version',
+    msg:`${names} ${list.length>1?'were':'was'} changed on another device after this one loaded ${list.length>1?'them':'it'}. Keep your version here (overwrites the other change), or use the other device's version (drops the change you just made)?`,
+    onOk:async()=>{
+      list.forEach(c=>pendingConflicts.delete(c.t+':'+c.row.r.id));
+      const by={};list.forEach(c=>(by[c.t]=by[c.t]||[]).push(c.row));
+      syncStart();
+      try{for(const t of Object.keys(by)){const r=await upsertRows(t,by[t]);if(r.error)throw r.error;}toast('Your version saved ✓');}
+      catch(e){toast('Sync error — check connection','er');console.error(e);}
+      finally{syncEnd();}
+    },
+    onCancel:()=>{
+      list.forEach(c=>{
+        pendingConflicts.delete(c.t+':'+c.row.r.id);
+        const id=c.row.r.id;
+        const replace=(arr)=>{const i=arr.findIndex(x=>x.id===id);if(i<0)return arr;if(c.server){arr[i]=c.server;return arr;}return arr.filter(x=>x.id!==id);};
+        if(c.t==='cars')cars=replace(cars);
+        else if(c.t==='recurring_exps')recurringExps=replace(recurringExps);
+        else{bizExps=replace(bizExps);capitalMoves=replace(capitalMoves);}
+        if(c.server)synced[c.t].set(id,JSON.stringify(c.server));else synced[c.t].delete(id);
+      });
+      rerenderCurrent();toast('Loaded the other device\'s version');
+    }});
+}
+
+// ── STAY UP TO DATE ──
+// When you come back to the app (switch tabs/apps or return to the window), pull the latest records.
+// Records you haven't changed here are updated; anything with an unsaved change here is left alone.
+let pullBusy=false,lastPull=Date.now(),hiddenAt=0;
+async function pullLatest(force){
+  if(!currentUser||!appBooted||pullBusy)return;
+  if(!force&&Date.now()-lastPull<15000)return;
+  if(document.querySelector('.modal-overlay.open')||$('confirmOverlay').style.display==='flex'||(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))){
+    setTimeout(()=>pullLatest(true),5000);return; // don't change things under a form you're filling in
+  }
+  pullBusy=true;
+  try{
+    await saveChain;
+    const [cr,er,rr]=await Promise.all([
+      _supa.from('cars').select('data').eq('user_id',currentUser.id),
+      _supa.from('biz_exps').select('data').eq('user_id',currentUser.id),
+      _supa.from('recurring_exps').select('data').eq('user_id',currentUser.id)]);
+    if(cr.error||er.error||rr.error)throw cr.error||er.error||rr.error;
+    lastPull=Date.now();
+    let changed=false;
+    const merge=(t,local,server)=>{
+      const srv=new Map(server.map(x=>{const d=stripTags(x.data);return[d.id,d];}));
+      const ids=new Set(local.map(r=>r.id)),out=[];
+      for(const r of local){
+        const snap=synced[t].get(r.id);
+        if(snap===undefined||JSON.stringify(r)!==snap||pendingConflicts.has(t+':'+r.id)){out.push(r);continue;} // unsaved here — keep
+        const s=srv.get(r.id);
+        if(!s){changed=true;synced[t].delete(r.id);continue;}               // deleted on another device
+        if(canon(s)!==canon(r)){changed=true;out.push(s);synced[t].set(r.id,JSON.stringify(s));}
+        else out.push(r);
+      }
+      for(const [id,s] of srv)if(!ids.has(id)){out.push(s);synced[t].set(id,JSON.stringify(s));changed=true;}
+      return out;
+    };
+    const nc=merge('cars',cars,cr.data||[]);
+    const ne=merge('biz_exps',[...bizExps,...capitalMoves],er.data||[]);
+    const nr=merge('recurring_exps',recurringExps,rr.data||[]);
+    if(changed){
+      cars=nc;bizExps=ne.filter(e=>e.kind!=='capital');capitalMoves=ne.filter(e=>e.kind==='capital');recurringExps=nr;
+      rerenderCurrent();toast('Updated with the latest changes','info',2500);
+      setTimeout(offloadPhotos,1000);
+    }
+  }catch(e){console.error('refresh',e);}
+  finally{pullBusy=false;}
+}
+function rerenderCurrent(){
+  try{
+    if(curPage==='vehicle'){if(cars.find(c=>c.id===vdCarId))renderVehiclePage();else vdBack();return;}
+    renderAll();
+    if(curPage==='money')renderMoney();
+    if(dpCarId&&$('dp')&&$('dp').classList.contains('open')){if(cars.find(c=>c.id===dpCarId))renderDP();else closeDP();}
+  }catch(e){console.error(e);}
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){hiddenAt=Date.now();return;}
+  if(hiddenAt&&Date.now()-hiddenAt>10000)pullLatest(true);
+});
+window.addEventListener('focus',()=>pullLatest(false));
 
 async function deleteFromCloud(table, id){
   if(!currentUser) return;
@@ -1722,6 +1868,7 @@ async function loadData(){
     capitalMoves = expAll.filter(e=>e.kind==='capital');
     recurringExps = (recRes.data||[]).map(r=>stripTags(r.data));
     snapshot('cars',cars); snapshot('biz_exps',[...bizExps,...capitalMoves]); snapshot('recurring_exps',recurringExps);
+    lastPull=Date.now();
   } catch(e){ toast('Failed to load data','er'); console.error(e); }
   finally{ syncEnd(); }
 }
@@ -1775,6 +1922,7 @@ async function bootApp(user){
   if($('mobUserEmail')) $('mobUserEmail').textContent = currentUser.email;
   await loadData();
   autoPostRecurring();
+  setTimeout(offloadPhotos,2500);
   $('authScreen').style.display='none';
   $('dashDate').textContent=new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'});
   renderDash(); updateBadge();
@@ -1833,6 +1981,97 @@ function esc(str){
 }
 // Defense-in-depth: strip < and > from every stored text field (cars, expenses, imports)
 // so no record — typed, CSV-imported, or auto-imported from ACV emails — can inject HTML/script.
+// ── PHOTOS IN STORAGE ──
+// Photos used to be saved full-size inside each car record, so every app load downloaded every photo.
+// Now: photos are shrunk (max 1600px JPEG) and stored in Supabase Storage (private "receipts" bucket,
+// folder <user id>/photos/<car id>/). The car keeps only a short reference "sp:<path>".
+// Images are shown with short-lived signed links, fetched in batches when they appear on screen.
+// Older photos still saved inside records are moved over automatically in the background.
+const PH_BLANK='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+const phCache=new Map(); // path -> {url, exp}
+function isStoredPhoto(p){return typeof p==='string'&&p.startsWith('sp:');}
+function phSrc(p){
+  if(!isStoredPhoto(p))return p||PH_BLANK;
+  const c=phCache.get(p.slice(3));return c&&c.exp>Date.now()?c.url:PH_BLANK;
+}
+function phAttrs(p){return isStoredPhoto(p)?`src="${phSrc(p)}" data-sp="${esc(p.slice(3))}"`:`src="${p}"`;}
+let phSignTimer=null;
+async function phHydrate(){
+  phSignTimer=null;
+  const imgs=[...document.querySelectorAll('img[data-sp]')];
+  const now=Date.now(), need=new Set();
+  imgs.forEach(im=>{const path=im.dataset.sp,c=phCache.get(path);
+    if(c&&c.exp>now){if(im.getAttribute('src')!==c.url)im.src=c.url;}else need.add(path);});
+  if(!need.size||!currentUser)return;
+  const paths=[...need];
+  for(let i=0;i<paths.length;i+=100){
+    const chunk=paths.slice(i,i+100);
+    try{
+      const{data,error}=await _supa.storage.from('receipts').createSignedUrls(chunk,3600);
+      if(error)throw error;
+      (data||[]).forEach(d=>{if(d&&d.signedUrl&&d.path)phCache.set(d.path,{url:d.signedUrl,exp:Date.now()+50*60e3});});
+    }catch(e){console.error('photo links',e);}
+  }
+  document.querySelectorAll('img[data-sp]').forEach(im=>{const c=phCache.get(im.dataset.sp);if(c&&im.getAttribute('src')!==c.url)im.src=c.url;});
+}
+function phSchedule(){if(!phSignTimer)phSignTimer=setTimeout(phHydrate,30);}
+new MutationObserver(muts=>{for(const m of muts){
+  if(m.type==='attributes'||[...m.addedNodes].some(n=>n.nodeType===1&&(n.matches&&n.matches('img[data-sp]')||n.querySelector&&n.querySelector('img[data-sp]')))){phSchedule();return;}
+}}).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['data-sp']});
+
+// Shrink an image (data URL / object URL) to a JPEG no wider/taller than `max`
+function shrinkImage(src,max=1600,q=0.82){
+  return new Promise((res,rej)=>{
+    const im=new Image();
+    im.onload=()=>{
+      const sc=Math.min(1,max/Math.max(im.naturalWidth||1,im.naturalHeight||1));
+      const cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(im.naturalWidth*sc));cv.height=Math.max(1,Math.round(im.naturalHeight*sc));
+      const cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);cx.drawImage(im,0,0,cv.width,cv.height);
+      res(cv.toDataURL('image/jpeg',q));
+    };
+    im.onerror=()=>rej(new Error('Could not read image'));
+    im.src=src;
+  });
+}
+
+// Move photos that are still saved inside car records into Storage (new uploads + older cars)
+let phOffloading=false, phUploadBroken=false;
+async function offloadPhotos(){
+  if(phOffloading||!currentUser)return;
+  phOffloading=true;
+  try{
+    for(const car of [...cars]){
+      if(!(car.photos||[]).some(p=>typeof p==='string'&&p.startsWith('data:')))continue;
+      let changed=false;
+      for(const orig of [...car.photos]){
+        if(!(typeof orig==='string'&&orig.startsWith('data:')))continue;
+        let small=orig;
+        try{if(orig.length>350000||!orig.startsWith('data:image/jpeg'))small=await shrinkImage(orig);}catch(_){}
+        let ref=null;
+        if(!phUploadBroken){
+          try{
+            const blob=await (await fetch(small)).blob();
+            const path=`${currentUser.id}/photos/${car.id}/${uid()}.jpg`;
+            const{error}=await _supa.storage.from('receipts').upload(path,blob,{contentType:'image/jpeg',upsert:false});
+            if(error)throw error;
+            ref='sp:'+path; phCache.set(path,{url:small,exp:Date.now()+50*60e3});
+          }catch(e){console.error('photo upload',e);phUploadBroken=true;}
+        }
+        const cur=cars.find(x=>x.id===car.id);if(!cur||!cur.photos)break;
+        const i=cur.photos.indexOf(orig);if(i<0)continue;
+        if(ref){cur.photos[i]=ref;changed=true;}
+        else if(small!==orig&&small.length<orig.length){cur.photos[i]=small;changed=true;}
+      }
+      if(changed)await save();
+    }
+  }finally{phOffloading=false;}
+}
+// Remove stored photo files that a car no longer uses
+function removeStoredPhotos(paths){
+  const list=paths.filter(isStoredPhoto).map(p=>p.slice(3));
+  if(list.length)_supa.storage.from('receipts').remove(list).catch(()=>{});
+}
+
 function stripTags(v){
   if(typeof v==='string') return v.startsWith('data:')?v:v.replace(/[<>]/g,'');
   if(Array.isArray(v)) return v.map(stripTags);
@@ -1941,13 +2180,13 @@ function toast(msg,type='ok',dur=3500){
   setTimeout(()=>t.remove(),dur+350);
 }
 
-function customConfirm({title='Are you sure?',msg='',icon='⚠️',okLabel='Confirm',okClass='btn-red',onOk}){
+function customConfirm({title='Are you sure?',msg='',icon='⚠️',okLabel='Confirm',okClass='btn-red',onOk,cancelLabel='Cancel',onCancel}){
   const ov=$('confirmOverlay');
   $('confirmIcon').textContent=icon;$('confirmTitle').textContent=title;
-  $('confirmMsg').textContent=msg;$('confirmOk').textContent=okLabel;
+  $('confirmMsg').textContent=msg;$('confirmOk').textContent=okLabel;$('confirmCancel').textContent=cancelLabel;
   $('confirmOk').className='btn '+okClass;ov.style.display='flex';
   $('confirmOk').onclick=()=>{ov.style.display='none';onOk&&onOk();};
-  $('confirmCancel').onclick=()=>{ov.style.display='none';};
+  $('confirmCancel').onclick=()=>{ov.style.display='none';onCancel&&onCancel();};
   ov.onclick=(e)=>{if(e.target===ov)ov.style.display='none';};
 }
 
@@ -2012,15 +2251,15 @@ function renderDP(){
     if(photos.length===1){
       photoGallery=`<div class="dp-section">
         <div class="dp-section-title"><span class="ic ic-camera"></span>Photos <span style="font-weight:400">${photos.length}</span></div>
-        <div class="dp-gallery-main" onclick="openLightboxArr(${safePh.replace(/"/g,'&quot;')},0)"><img src="${photos[0]}" alt="Vehicle photo"></div>
+        <div class="dp-gallery-main" onclick="openLightboxArr(${safePh.replace(/"/g,'&quot;')},0)"><img ${phAttrs(photos[0])} alt="Vehicle photo"></div>
       </div>`;
     } else {
       const extras=photos.length>3?`<div class="dp-gallery-more" onclick="openLightboxArr(${safePh.replace(/"/g,'&quot;')},2)">+${photos.length-2} more</div>`:'';
-      const thumbs=photos.slice(1,photos.length>3?2:photos.length).map((p,i)=>`<div class="dp-gallery-thumb" onclick="openLightboxArr(${safePh.replace(/"/g,'&quot;')},${i+1})"><img src="${p}" alt="Photo ${i+2}"></div>`).join('');
+      const thumbs=photos.slice(1,photos.length>3?2:photos.length).map((p,i)=>`<div class="dp-gallery-thumb" onclick="openLightboxArr(${safePh.replace(/"/g,'&quot;')},${i+1})"><img ${phAttrs(p)} alt="Photo ${i+2}"></div>`).join('');
       photoGallery=`<div class="dp-section">
         <div class="dp-section-title"><span class="ic ic-camera"></span>Photos <span style="font-weight:400">${photos.length}</span></div>
         <div class="dp-gallery">
-          <div class="dp-gallery-main" onclick="openLightboxArr(${safePh.replace(/"/g,'&quot;')},0)"><img src="${photos[0]}" alt="Cover photo"></div>
+          <div class="dp-gallery-main" onclick="openLightboxArr(${safePh.replace(/"/g,'&quot;')},0)"><img ${phAttrs(photos[0])} alt="Cover photo"></div>
           ${thumbs}${extras}
         </div>
       </div>`;
@@ -2108,12 +2347,12 @@ function renderVehiclePage(){
     const safe=JSON.stringify(ph).replace(/'/g,"\\'");
     const thumbs=ph.slice(1).map((p,i)=>`
       <div class="vd-thumb" onclick="openLightboxArr(${safe.replace(/"/g,'&quot;')},${i+1})">
-        <img src="${p}" alt="Photo ${i+2}">
+        <img ${phAttrs(p)} alt="Photo ${i+2}">
         ${i===2&&ph.length>4?`<div class="vd-thumb-more">+${ph.length-4}</div>`:''}
       </div>`).slice(0,3).join('');
     photoHTML=`<div class="vd-photo-hero">
       <div class="vd-photo-main" onclick="openLightboxArr(${safe.replace(/"/g,'&quot;')},0)">
-        <img src="${ph[0]}" alt="${esc(cname(c))}">
+        <img ${phAttrs(ph[0])} alt="${esc(cname(c))}">
         <div class="vd-photo-count">📷 ${ph.length}</div>
       </div>
       ${ph.length>1?`<div class="vd-photo-thumbs">${thumbs}</div>`:''}
@@ -2788,13 +3027,14 @@ function saveVehicle(){
       d.status='Sold';
       Object.assign(d,{salePrice:old.salePrice,buyer:old.buyer,buyerContact:old.buyerContact,soldDate:old.soldDate,buyerPhone:old.buyerPhone,buyerEmail:old.buyerEmail,buyerContact2:old.buyerContact2,buyerLicense:old.buyerLicense,buyerAddress:old.buyerAddress,dealPayment:old.dealPayment,dealType:old.dealType,dealNotes:old.dealNotes,consignorName:old.consignorName,consignorFeeType:old.consignorFeeType,consignorFeeValue:old.consignorFeeValue,dealPayments:old.dealPayments,dealPaidFull:old.dealPaidFull,vehicleSoldAs:old.vehicleSoldAs,dealCondition:old.dealCondition});
     }
+    removeStoredPhotos((old.photos||[]).filter(p=>!(d.photos||[]).includes(p)));
     cars[idx]={...old,...d};
     toast('Vehicle updated ✓');
   } else {
     d.id=uid();cars.unshift(d);
     toast(`Vehicle added — ${cname(d)}`);
   }
-  save();closeModal('mVehicle');renderAll();
+  save().then(()=>offloadPhotos());closeModal('mVehicle');renderAll();
   if(editId&&dpCarId===editId)renderDP();
 }
 
@@ -3542,6 +3782,52 @@ function delBizExp(id){
   });
 }
 
+// ── BACKUP & RESTORE ──
+function lastBackupText(){
+  let t=null;try{t=localStorage.getItem('orionLastBackup');}catch(_){}
+  if(!t)return 'No backup downloaded on this device yet';
+  const days=Math.floor((Date.now()-Number(t))/86400000);
+  return 'Last backup on this device: '+(days<=0?'today':days===1?'yesterday':days+' days ago');
+}
+function openBackup(){$('backupLast').textContent=lastBackupText();openModal('mBackup');}
+function downloadBackup(){
+  const data={app:'Orion One',version:1,exportedAt:new Date().toISOString(),
+    counts:{cars:cars.length,bizExps:bizExps.length,recurringExps:recurringExps.length,capitalMoves:capitalMoves.length},
+    cars,bizExps,recurringExps,capitalMoves};
+  const blob=new Blob([JSON.stringify(data)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download=`orion-one-backup-${todayLocal()}.json`;document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);
+  try{localStorage.setItem('orionLastBackup',String(Date.now()));}catch(_){}
+  $('backupLast').textContent=lastBackupText();
+  toast(`Backup downloaded — ${cars.length} cars, ${bizExps.length} business expenses`);
+}
+function restoreBackupFile(input){
+  const file=input.files&&input.files[0];input.value='';
+  if(!file)return;
+  const reader=new FileReader();
+  reader.onload=()=>{
+    let d;
+    try{d=JSON.parse(reader.result);}catch(_){toast('That file is not an Orion One backup','er');return;}
+    const ok=d&&d.app==='Orion One'&&Array.isArray(d.cars);
+    if(!ok){toast('That file is not an Orion One backup','er');return;}
+    const clean=a=>(Array.isArray(a)?a:[]).filter(r=>r&&typeof r==='object'&&typeof r.id==='string'&&r.id).map(r=>stripTags(r));
+    const B={cars:clean(d.cars),bizExps:clean(d.bizExps).filter(e=>e.kind!=='capital'),recurringExps:clean(d.recurringExps),
+      capitalMoves:clean(d.capitalMoves).map(m=>({...m,kind:'capital'}))};
+    const when=d.exportedAt?new Date(d.exportedAt).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}):'unknown date';
+    customConfirm({title:'Restore this backup?',icon:'💾',okLabel:'Restore',okClass:'btn-dark',
+      msg:`Backup from ${when}: ${B.cars.length} cars, ${B.bizExps.length} business expenses, ${B.recurringExps.length} recurring, ${B.capitalMoves.length} money in/out. Records in the file replace the same records in the app. Nothing else is deleted.`,
+      onOk:()=>{
+        const merge=(list,inc)=>{const m=new Map(list.map(r=>[r.id,r]));inc.forEach(r=>m.set(r.id,r));return [...m.values()];};
+        cars=merge(cars,B.cars);bizExps=merge(bizExps,B.bizExps);recurringExps=merge(recurringExps,B.recurringExps);capitalMoves=merge(capitalMoves,B.capitalMoves);
+        save();closeModal('mBackup');renderAll();renderDash();updateBadge();
+        if(curPage==='money')renderMoney();if(curPage==='bizexp')renderBizExp();
+        toast('Backup restored ✓');
+      }});
+  };
+  reader.readAsText(file);
+}
+
 // ── MONEY & CASH ──
 // Cash on hand is worked out from the records:
 //   money put in − money taken out + profit on sold cars − business expenses
@@ -3986,25 +4272,25 @@ function photoAdd(files){
   const remaining=MAX-pendingPhotos.length;
   if(remaining<=0){toast('Maximum 20 photos per vehicle','er');return;}
   const toProcess=[...files].slice(0,remaining);
-  let loaded=0;
-  toProcess.forEach(file=>{
-    if(!file.type.startsWith('image/')){toast(`${file.name} is not an image`,'er');return;}
-    if(file.size>5*1024*1024){toast(`${file.name} exceeds 5MB limit`,'er');return;}
-    const reader=new FileReader();
-    reader.onload=e=>{
-      pendingPhotos.push(e.target.result);
-      loaded++;
-      if(loaded===toProcess.length)renderPhotoThumbs();
-    };
-    reader.readAsDataURL(file);
-  });
+  // Shrink each photo in order (keeps the order you picked them in), showing each as it's ready
+  (async()=>{
+    for(const file of toProcess){
+      const isImg=(file.type||'').startsWith('image/')||/\.(jpe?g|png|heic|heif|webp)$/i.test(file.name||'');
+      if(!isImg){toast(`${file.name} is not an image`,'er');continue;}
+      if(file.size>30*1024*1024){toast(`${file.name} is over 30 MB`,'er');continue;}
+      const url=URL.createObjectURL(file);
+      try{pendingPhotos.push(await shrinkImage(url));renderPhotoThumbs();}
+      catch(_){toast(`${file.name} could not be read — try a JPG or PNG`,'er');}
+      finally{URL.revokeObjectURL(url);}
+    }
+  })();
   // Reset input so same file can be re-added
   $('photoInput').value='';
 }
 function renderPhotoThumbs(){
   $('photoThumbs').innerHTML=pendingPhotos.map((src,i)=>`
     <div class="photo-thumb ${i===0?'primary':''}" data-i="${i}" onclick="if(!photoJustDragged)openLightboxArr(pendingPhotos,${i})">
-      <img src="${src}" alt="Photo ${i+1}" draggable="false">
+      <img ${phAttrs(src)} alt="Photo ${i+1}" draggable="false">
       ${i===0?'<span class="photo-cover-tag">Cover</span>':`<button class="photo-thumb-cover" onclick="event.stopPropagation();movePhoto(${i},0)" title="Make cover photo">★</button>`}
       <button class="photo-thumb-del" onclick="event.stopPropagation();delPhoto(${i})" title="Remove">✕</button>
     </div>`).join('');
@@ -4087,7 +4373,8 @@ function openLightboxArr(photos, startIndex){
   $('lightbox').classList.add('open');
 }
 function lbRender(){
-  $('lbImg').src=lbPhotos[lbIndex];
+  const p=lbPhotos[lbIndex],im=$('lbImg');
+  if(isStoredPhoto(p)){im.src=phSrc(p);im.dataset.sp=p.slice(3);}else{delete im.dataset.sp;im.src=p;}
   $('lbCounter').textContent=`${lbIndex+1} / ${lbPhotos.length}`;
   $('lightbox').querySelector('.lightbox-nav').style.display=lbPhotos.length>1?'flex':'none';
 }
@@ -4211,7 +4498,7 @@ function renderInventory(){
   }
   $('invGrid').innerHTML=list.map(c=>`
     <div class="vcard" onclick="openVehiclePage('${c.id}','inventory')">
-      ${c.photos&&c.photos.length?`<img class="vcard-photo" src="${c.photos[0]}" alt="${esc(cname(c))}" onclick="event.stopPropagation();openLightboxArr(${JSON.stringify(c.photos).replace(/"/g,'&quot;')},0)">`:`<div class="vcard-no-photo"><span class="ic ic-car"></span><span>Photos coming soon</span></div>`}
+      ${c.photos&&c.photos.length?`<img class="vcard-photo" ${phAttrs(c.photos[0])} loading="lazy" alt="${esc(cname(c))}" onclick="event.stopPropagation();openLightboxArr(${JSON.stringify(c.photos).replace(/"/g,'&quot;')},0)">`:`<div class="vcard-no-photo"><span class="ic ic-car"></span><span>Photos coming soon</span></div>`}
       <div class="vcard-top"><span class="vcard-stock">${esc(c.stock)||'—'}</span><span style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;justify-content:flex-end"><span class="badge" style="${srcBadgeStyle(c.source)}">${esc(c.source)||'—'}${c.source==='Consignment'&&c.sourceName?'<span style="font-weight:400;opacity:.7"> · '+esc(c.sourceName)+'</span>':''}</span>${c.purchaseType==='Floored'?'<span class="badge" style="background:#fef3c7;color:#b45309">📋 Floored</span>':c.source!=='Consignment'&&(!c.purchaseType||c.purchaseType==='Cash')?'<span class="badge" style="background:#dcfce7;color:#15803d">💵 Cash</span>':''}</span></div>
       <div class="vcard-name">${esc(cname(c))}<span class="vcard-stock-m">${esc(c.stock||'')}</span></div>
       <div class="vcard-vin">${c.vin||'No VIN'}${c.color?' · '+esc(c.color):''}${c.mileage?' · '+Number(c.mileage).toLocaleString()+' mi':''}</div>
