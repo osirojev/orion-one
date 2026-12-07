@@ -246,6 +246,15 @@ tbody tr.clickable:hover td{background:#F0F7FF}
 .exp-row{display:grid;grid-template-columns:140px 1fr 1fr 110px 34px;gap:8px;align-items:center;margin-bottom:6px}
 .exp-row select,.exp-row input{padding:8px 10px;border:1.5px solid var(--border);border-radius:var(--r-sm);font-family:'DM Sans',sans-serif;font-size:13px;color:var(--text);background:var(--surface);outline:none;transition:border-color .15s;width:100%}
 .exp-row select:focus,.exp-row input:focus{border-color:var(--accent)}
+.exp-row .exp-paid{grid-column:1/-1;display:none;align-items:center;gap:8px;font-size:12px;color:var(--text-2);margin:-2px 0 6px}
+.exp-row .exp-paid select{width:auto;padding:5px 8px;font-size:12px}
+#expList.consign .exp-paid{display:flex}
+.paidby-line{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-2);margin-bottom:8px}
+.paidby-line label{white-space:nowrap;margin:0;font-size:12px;font-weight:600}
+.paidby-line select{width:auto!important;min-width:150px;flex:0 1 auto;padding:6px 8px;border:1.5px solid var(--border);border-radius:var(--r-sm);font-family:inherit;font-size:12.5px;background:var(--surface);color:var(--text)}
+.paid-chip{border:1px solid var(--border);background:var(--surface);border-radius:99px;padding:1px 8px;font-size:10.5px;font-weight:600;color:var(--text-2);cursor:pointer;font-family:inherit;white-space:nowrap}
+.paid-chip.theirs{background:#e0f2fe;border-color:#7dd3fc;color:#0369a1}
+.paid-chip:disabled{cursor:default}
 .exp-del-btn{width:34px;height:34px;border:1.5px solid var(--border);border-radius:var(--r-sm);background:var(--surface);color:var(--text-3);cursor:pointer;display:grid;place-items:center;font-size:15px;transition:all .15s;flex-shrink:0}
 .exp-del-btn:hover{border-color:var(--red);color:var(--red);background:var(--red-bg)}
 
@@ -1846,6 +1855,27 @@ function consignorPaid(c){
   return Number(c.price||0)+(c.expenses||[]).filter(isConsignorExp).reduce((s,e)=>s+Number(e.amount||0),0);
 }
 function orionMoney(c){return allIn(c)-consignorPaid(c);}
+// "Paid by" for expenses on consignment cars: Orion One (default) or the consignor (e.g. Auto Heaven fixed it).
+// Consignor-paid expenses go back to the consignor at sale, before the 50/50 split, like the purchase price.
+function isConsignCar(c){return !!c&&(invType(c)==='consign'||c.dealPayment==='Consignment');}
+function consignorLabel(c){return (c&&(c.consignorName||c.sourceName))||'Consignor';}
+function paidByHTML(id,c){
+  if(!isConsignCar(c))return '';
+  return `<div class="paidby-line"><label for="${id}">Paid by</label><select id="${id}"><option value="orion">Orion One</option><option value="consignor">${esc(consignorLabel(c))}</option></select></div>`;
+}
+function readPaidBy(id,c){if(!isConsignCar(c))return null;const el=$(id);return el&&el.value==='consignor'?'consignor':'orion';}
+function paidChip(c,e,onclick){
+  if(!isConsignCar(c))return '';
+  const theirs=isConsignorExp(e);
+  return `<button type="button" class="paid-chip${theirs?' theirs':''}"${onclick?` onclick="event.stopPropagation();${onclick}" title="Tap to switch who paid"`:' disabled'}>${theirs?'Paid by '+esc(consignorLabel(c)):'Paid by Orion One'}</button>`;
+}
+function togglePaidBy(carId,i){
+  const c=cars.find(x=>x.id===carId);if(!c||!c.expenses||!c.expenses[i])return;
+  const e=c.expenses[i];e.paidBy=isConsignorExp(e)?'orion':'consignor';
+  save();
+  if(curPage==='vehicle')renderVehiclePage();else{renderAll();renderDP();}
+  toast(e.paidBy==='consignor'?`Now paid by ${consignorLabel(c)}`:'Now paid by Orion One');
+}
 function invSplit(list){
   const r={cash:{n:0,val:0},consign:{n:0,val:0,theirs:0,owedFlat:0,pctOrSplit:0},floor:{n:0,val:0}};
   list.forEach(c=>{const t=invType(c),b=r[t];b.n++;b.val+=orionMoney(c);if(t==='consign')b.theirs+=consignorPaid(c);
@@ -1963,10 +1993,10 @@ function renderDP(){
 
   const expRows=(c.expenses||[]).map((e,i)=>{
     const label=[e.vendor,e.desc].filter(Boolean).join(' — ')||e.category;
-    return`<div class="cost-row"><span class="cost-label indent" style="flex-direction:column;align-items:flex-start;gap:1px"><span style="display:flex;align-items:center;gap:6px">↳ <strong>${label}</strong>${c.status!=='Sold'?`<button class="exp-remove" onclick="delExp('${c.id}',${i})" title="Remove">✕</button>`:''}</span><span style="font-size:11px;color:var(--text-3);padding-left:14px">${e.category}</span></span><span class="cost-amount">${fmt(e.amount)}</span></div>`;
+    return`<div class="cost-row"><span class="cost-label indent" style="flex-direction:column;align-items:flex-start;gap:1px"><span style="display:flex;align-items:center;gap:6px">↳ <strong>${label}</strong>${c.status!=='Sold'?`<button class="exp-remove" onclick="delExp('${c.id}',${i})" title="Remove">✕</button>`:''}</span><span style="font-size:11px;color:var(--text-3);padding-left:14px;display:flex;gap:6px;align-items:center">${e.category} ${paidChip(c,e,c.status!=='Sold'?`togglePaidBy('${c.id}',${i})`:'')}</span></span><span class="cost-amount">${fmt(e.amount)}</span></div>`;
   }).join('');
 
-  const qadd=c.status!=='Sold'?`<div class="qadd"><div class="qadd-label">+ Add Expense</div><div class="qadd-row">
+  const qadd=c.status!=='Sold'?`<div class="qadd"><div class="qadd-label">+ Add Expense</div>${paidByHTML('qa_paid',c)}<div class="qadd-row">
     <select id="qa_cat">${CATS.map(ct=>`<option>${ct}</option>`).join('')}</select>
     <input id="qa_vendor" type="text" placeholder="Vendor (e.g. Autozone)">
     <input id="qa_desc" type="text" placeholder="Description (e.g. Brake pads)">
@@ -2137,7 +2167,7 @@ function renderVehiclePage(){
           ${e.receipt==='pending'?'<span class="exp-rcpt pending">saving receipt…</span>':e.receipt?`<button class="exp-rcpt" onclick="viewReceipt('${esc(e.receipt)}')" title="View receipt"><span class="ic ic-notes"></span>Receipt</button>`:''}
           <button class="exp-remove" onclick="delExpVD('${c.id}',${i})" title="Remove">✕</button>
         </span>
-        <span style="font-size:11px;color:var(--text-3);padding-left:14px">${esc(e.category)}</span>
+        <span style="font-size:11px;color:var(--text-3);padding-left:14px;display:flex;gap:6px;align-items:center">${esc(e.category)} ${paidChip(c,e,`togglePaidBy('${c.id}',${i})`)}</span>
       </span>
       <span class="cost-amount">${fmt(e.amount)}</span>
     </div>`;
@@ -2146,6 +2176,7 @@ function renderVehiclePage(){
   const qaddVD=`<div class="qadd">
     <div class="qadd-label" style="display:flex;align-items:center;justify-content:space-between;gap:8px">+ Add Expense <button class="btn btn-ghost btn-xs" onclick="$('rcpt_in').click()"><span class="ic ic-camera"></span> Scan receipt</button></div>
     <input type="file" id="rcpt_in" accept="image/*,application/pdf" style="display:none" onchange="scanReceipt('${c.id}',this)">
+    ${paidByHTML('vd_qa_paid',c)}
     <div class="qadd-row">
       <select id="vd_qa_cat">${CATS.map(ct=>`<option>${ct}</option>`).join('')}</select>
       <div class="ac-wrap" style="flex:1;min-width:120px">
@@ -2170,6 +2201,8 @@ function renderVehiclePage(){
       ${c.packFee?`<div class="cost-row"><span class="cost-label indent" style="color:var(--text-2)">↳ Pack Fee</span><span class="cost-amount">${fmt(c.packFee)}</span></div>`:''}
       ${expRows||'<div class="cost-row"><span class="cost-label" style="color:var(--text-3);font-style:italic">No expenses yet</span><span></span></div>'}
       <div class="cost-row total-row"><span class="cost-label">All-In Cost</span><span class="cost-amount">${fmt(tc)}</span></div>
+      ${isConsignCar(c)?`<div class="cost-row"><span class="cost-label indent" style="color:var(--text-2)">↳ ${esc(consignorLabel(c))} paid <span class="pl-note">(purchase + their expenses, paid back at sale)</span></span><span class="cost-amount">${fmt(consignorPaid(c))}</span></div>
+        <div class="cost-row"><span class="cost-label indent" style="color:var(--text-2)">↳ Orion One paid</span><span class="cost-amount">${fmt(orionMoney(c))}</span></div>`:''}
       ${c.status==='Sold'?`<div class="cost-row"><span class="cost-label">Sale Price</span><span class="cost-amount">${fmt(c.salePrice)}</span></div>
         ${consignorAmount(c)>0?`<div class="cost-row" style="color:var(--red)"><span class="cost-label indent">↳ Consignor Payout ${c.consignorFeeType==='split'?'(50/50 Split)':''}</span><span class="cost-amount">− ${fmt(consignorAmount(c))}</span></div>`:''}
         <div class="cost-row ${pr>=0?'profit-row':'loss-row'}"><span>${pr>=0?'✅ Your Profit':'❌ Loss'}</span><span class="cost-amount">${pr>=0?'+':''}${fmt(pr)}</span></div>`:''}
@@ -2270,6 +2303,7 @@ function vdQaExp(id){
   const vendor=($('vd_qa_vendor')||{}).value?.trim()||'';
   const desc=($('vd_qa_desc')||{}).value?.trim()||'';
   const exp={id:uid(),category:cat,vendor,desc,amount:amt};
+  const pb=readPaidBy('vd_qa_paid',c);if(pb)exp.paidBy=pb;
   const pr=window.__pendingReceipt;window.__pendingReceipt=null;
   if(pr&&pr.carId===id)exp.receipt='pending';
   c.expenses.push(exp);
@@ -2520,7 +2554,9 @@ function qaExp(id){
   if(!c.expenses)c.expenses=[];
   const vendor=($('qa_vendor')||{}).value?.trim()||'';
   const desc=($('qa_desc')||{}).value?.trim()||'';
-  c.expenses.push({id:uid(),category:cat,vendor,desc,amount:amt});
+  const exp={id:uid(),category:cat,vendor,desc,amount:amt};
+  const pb=readPaidBy('qa_paid',c);if(pb)exp.paidBy=pb;
+  c.expenses.push(exp);
   save();renderAll();renderDP();
   $('qa_amt').value='';
   if($('qa_vendor'))$('qa_vendor').value='';
@@ -2541,6 +2577,9 @@ function toggleConsignFields(){
   $('f_consign_row').style.display=isConsign?'':'none';
   $('f_ptype_row').style.display=isConsign?'none':'';
   $('f_srcname_label').textContent=isConsign?'Consignor Name':'Source Name';
+  $('expList').classList.toggle('consign',isConsign);
+  const nm=$('f_srcname').value.trim()||'Consignor';
+  $('expList').querySelectorAll('.exp-paid-sel option[value=consignor]').forEach(o=>o.textContent=nm);
   $('f_srcname').placeholder=isConsign?'John Smith, ABC Autos...':'Manheim, ABC Motors...';
   if(isConsign)updateConsignLabel();
 }
@@ -2676,7 +2715,7 @@ function openEditVehicle(id){
 
 function addExpRow(e={}){
   const vid='vac_'+Math.random().toString(36).slice(2,8);
-  const row=document.createElement('div');row.className='exp-row';
+  const row=document.createElement('div');row.className='exp-row';row._exp=e;
   row.innerHTML=`<select>${CATS.map(c=>`<option${e.category===c?' selected':''}>${c}</option>`).join('')}</select>
     <div class="ac-wrap">
       <input id="${vid}" type="text" placeholder="Vendor (e.g. Autozone)" value="${esc(e.vendor||'')}" autocomplete="off"
@@ -2688,20 +2727,25 @@ function addExpRow(e={}){
     </div>
     <input type="text" placeholder="Description (e.g. Brake pads)" value="${esc(e.desc||'')}">
     <input type="number" inputmode="decimal" placeholder="Amount $" value="${e.amount||''}" step="0.01" min="0">
-    <button class="exp-del-btn" onclick="this.closest('.exp-row').remove()" title="Remove">✕</button>`;
+    <button class="exp-del-btn" onclick="this.closest('.exp-row').remove()" title="Remove">✕</button>
+    <div class="exp-paid"><span>Paid by</span><select class="exp-paid-sel"><option value="orion">Orion One</option><option value="consignor"${isConsignorExp(e)?' selected':''}>${esc(($('f_srcname')&&$('f_srcname').value.trim())||'Consignor')}</option></select></div>`;
   $('expList').appendChild(row);
 }
 
 function getExps(){
   return[...$('expList').querySelectorAll('.exp-row')].map(r=>{
     const inputs=r.querySelectorAll('input');
-    return{
-      id:r.dataset.id||uid(),
+    const old=r._exp||{};
+    const e={...old,
+      id:old.id||uid(),
       category:r.querySelector('select').value,
       vendor:inputs[0].value.trim(),
       desc:inputs[1].value.trim(),
       amount:parseFloat(inputs[2].value)||0
     };
+    if($('f_src').value==='Consignment')e.paidBy=r.querySelector('.exp-paid-sel').value==='consignor'?'consignor':'orion';
+    else delete e.paidBy;
+    return e;
   }).filter(e=>e.amount>0);
 }
 
@@ -2935,7 +2979,7 @@ function calcProfit(){
     <div class="pbar-cell"><div class="pbar-label">${terms?'Your ':''}${pr>=0?'Profit':'Loss'}</div><div class="pbar-val" style="color:${col}">${pr>=0?'+':''}${fmtShort(pr)}</div></div>
     <div class="pbar-cell"><div class="pbar-label">Margin</div><div class="pbar-val" style="color:${col}">${margin}%</div></div>
   </div>${terms?(()=>{const theirs=consignorPaid({...c,dealPayment:'Consignment'}),mine=tc-theirs,who=esc(c.consignorName||c.sourceName||'consignor');
-    return`<div class="pl-note" style="margin-top:8px;line-height:1.5">Pay ${who}: ${fmt(theirs)} back (purchase${theirs>Number(c.price||0)?' + ACV transport':''}) + ${fmt(payout)} share = <b>${fmt(theirs+payout)}</b><br>Orion One keeps: ${fmt(mine)} expenses back + ${fmt(pr)} profit = <b>${fmt(mine+pr)}</b></div>`;})():''}`;
+    return`<div class="pl-note" style="margin-top:8px;line-height:1.5">Pay ${who}: ${fmt(theirs)} back (purchase${theirs>Number(c.price||0)?' + expenses they paid':''}) + ${fmt(payout)} share = <b>${fmt(theirs+payout)}</b><br>Orion One keeps: ${fmt(mine)} expenses back + ${fmt(pr)} profit = <b>${fmt(mine+pr)}</b></div>`;})():''}`;
 }
 
 function confirmDeal(){
@@ -3545,7 +3589,7 @@ function renderMoney(){
       <div class="card"><div class="pl-hero"><div class="pl-hero-label">🤝 Consignment Cars</div><div class="pl-hero-val">${fmtShort(by.consign.exp)}</div><div class="pl-hero-sub">${by.consign.n} car${by.consign.n!==1?'s':''} · your expenses only</div></div></div>
       <div class="card"><div class="pl-hero"><div class="pl-hero-label">All Expenses in Stock</div><div class="pl-hero-val" style="color:var(--gold)">${fmtShort(tot.exp)}</div><div class="pl-hero-sub">fees, transport, repairs, detail${by.floor.n?` · incl. ${by.floor.n} floored`:''}</div></div></div>
     </div>
-    <div class="card" style="margin-bottom:18px"><div class="card-head"><div><div class="card-title">Your money in each car</div><div class="card-sub">Consignment: Auto Heaven's purchase price and ACV transport aren't counted</div></div></div>
+    <div class="card" style="margin-bottom:18px"><div class="card-head"><div><div class="card-title">Your money in each car</div><div class="card-sub">Consignment: Auto Heaven's purchase price and expenses they paid (like ACV transport) aren't counted</div></div></div>
       <div class="tbl-wrap"><table><thead><tr><th>Stock #</th><th>Vehicle</th><th>Type</th><th>Purchase</th><th>Expenses</th><th>Your Money</th></tr></thead>
       <tbody>${stock.map(r=>`<tr class="clickable" onclick="openVehiclePage('${r.c.id}','money')"><td style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text-3)">${esc(r.c.stock||'—')}</td><td><strong>${esc(cname(r.c))}</strong></td><td>${label[r.t]}</td><td>${r.t==='cash'?fmt(r.purchase):`<span class="pl-note">${r.t==='consign'?'paid by '+esc(r.c.consignorName||r.c.sourceName||'consignor'):'paid by lender'}</span>`}</td><td>${fmt(r.exp)}</td><td><strong>${fmt(r.total)}</strong></td></tr>`).join('')||'<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text-3)">No cars in stock</td></tr>'}</tbody>
       ${stock.length?`<tfoot><tr class="pl-tfoot"><td colspan="3">Total · ${stock.length} car${stock.length!==1?'s':''}</td><td>${fmt(tot.purchase)}</td><td>${fmt(tot.exp)}</td><td>${fmt(tot.total)}</td></tr></tfoot>`:''}
@@ -3631,7 +3675,7 @@ function aeVehicleCard(c){
       <div>
         <span style="font-weight:600;color:var(--text)">${e.vendor||e.category||'Expense'}</span>
         ${e.desc?`<span style="color:var(--text-3);margin-left:6px">— ${e.desc}</span>`:''}
-        <div style="font-size:11px;color:var(--text-3);margin-top:1px">${e.category||''}</div>
+        <div style="font-size:11px;color:var(--text-3);margin-top:1px;display:flex;gap:6px;align-items:center">${e.category||''} ${paidChip(c,e)}</div>
       </div>
       <span style="font-family:'DM Mono',monospace;font-weight:600;color:var(--text)">$${parseFloat(e.amount||0).toLocaleString('en-US',{minimumFractionDigits:2})}</span>
     </div>`).join(''):`<div style="color:var(--text-3);font-size:13px;padding:10px 0">No expenses yet</div>`;
@@ -3659,6 +3703,7 @@ function aeVehicleCard(c){
       <!-- Add new expense form -->
       <div style="background:#F8FAFC;border:1.5px dashed var(--border-strong);border-radius:var(--r-sm);padding:14px" id="ae_form_${c.id}">
         <div style="font-size:11px;font-weight:700;color:var(--text-3);text-transform:uppercase;letter-spacing:1px;margin-bottom:10px">➕ Add New Expense</div>
+        ${paidByHTML('ae_paid_'+c.id,c)}
         <div style="display:grid;grid-template-columns:140px 1fr 1fr 120px auto;gap:8px;align-items:center">
           <select id="ae_cat_${c.id}" style="padding:8px 10px;border:1.5px solid var(--border);border-radius:var(--r-sm);font-family:'DM Sans',sans-serif;font-size:13px;color:var(--text);background:var(--surface);outline:none;width:100%">
             ${CATS.map(cat=>`<option>${cat}</option>`).join('')}
@@ -3701,6 +3746,7 @@ function aeSaveExp(carId){
     desc:document.getElementById(`ae_desc_${carId}`)?.value.trim()||'',
     amount:amt
   };
+  const pb=readPaidBy('ae_paid_'+carId,c);if(pb)exp.paidBy=pb;
   const pr=__aePending;__aePending=null;if(pr)exp.receipt='pending';
   if(!c.expenses)c.expenses=[];
   c.expenses.push(exp);
@@ -3752,7 +3798,7 @@ function buildVendorData(year){
   cars.forEach(c=>{
     const carYear=(c.soldDate||c.purchaseDate||'').slice(0,4);
     if(year!=='all'&&carYear&&carYear!==year)return;
-    (c.expenses||[]).forEach(e=>add(e.vendor,e.amount,'vehicle'));
+    (c.expenses||[]).forEach(e=>{if(isConsignCar(c)&&isConsignorExp(e))return;add(e.vendor,e.amount,'vehicle');});
   });
   // Business expenses (have their own dates)
   bizExps.forEach(e=>{
@@ -4158,7 +4204,7 @@ function renderInventory(){
   $('invSub').textContent=`${list.length} vehicle${list.length!==1?'s':''} in stock${list.length?'  ·  All-In: '+fmt(totalValue):''}${orionValue!==totalValue?'  ·  Orion One\'s money: '+fmt(orionValue):''}`;
   if(chip==='consign'&&sp.consign.n){
     const parts=[];
-    if(sp.consign.theirs)parts.push(fmt(sp.consign.theirs)+' is the consignor\'s (purchase + ACV transport)');
+    if(sp.consign.theirs)parts.push(fmt(sp.consign.theirs)+' is the consignor\'s (purchase + expenses they paid)');
     if(sp.consign.owedFlat)parts.push(fmt(sp.consign.owedFlat)+' owed to consignors when sold');
     if(sp.consign.pctOrSplit)parts.push(sp.consign.pctOrSplit+' paid by % or 50/50 at sale');
     if(parts.length)$('invSub').textContent+='  ·  '+parts.join('  ·  ');
