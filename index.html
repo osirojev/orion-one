@@ -975,6 +975,25 @@ tbody tr.clickable:hover td{background:#F8FAFC}
 .nav-btn.active{background:rgba(255,255,255,.10);box-shadow:inset 3px 0 0 #60A5FA}
 .nav-btn.active svg{color:#93C5FD}
 @media(max-width:600px){.days-bar{display:none}.vcard-price{grid-column:2;margin:4px 0 0}}
+/* ===== tax records ===== */
+.tax-note{display:flex;gap:8px;align-items:center;padding:10px 14px;margin-bottom:16px;border-radius:10px;background:var(--blue-bg);color:#1E40AF;font-size:13px}
+.tax-checks{padding:6px 12px 12px}
+.tax-check{display:flex;gap:10px;align-items:flex-start;padding:10px 8px;border-bottom:1px solid var(--border)}
+.tax-check:last-child{border-bottom:0}
+.tax-check>.ic{width:18px;height:18px;margin-top:1px;flex-shrink:0}
+.tax-check.ok>.ic{color:var(--green)}.tax-check.bad>.ic{color:var(--red)}.tax-check.warn>.ic{color:var(--gold)}.tax-check.info>.ic{color:var(--accent)}
+.tax-check-title{font-size:13px;font-weight:600;color:var(--text)}
+.tax-check.ok .tax-check-title{font-weight:500;color:var(--text-2)}
+.tax-check-sub{font-size:12px;color:var(--text-3);line-height:1.45;margin-top:2px}
+.tax-show{margin-top:6px;background:none;border:0;padding:0;color:var(--accent);font:600 12px 'DM Sans',sans-serif;cursor:pointer}
+.tax-items{display:flex;flex-direction:column;gap:2px;margin-top:6px}
+.tax-items button{display:flex;justify-content:space-between;gap:8px;text-align:left;background:var(--bg);border:0;border-radius:6px;padding:6px 8px;font:500 12px 'DM Sans',sans-serif;color:var(--text);cursor:pointer}
+.tax-items button span{color:var(--text-3);font-family:'DM Mono',monospace;font-size:11px}
+.tax-files{list-style:none;margin:0 0 12px;padding:0;font-size:13px;color:var(--text-2);line-height:1.5}
+.tax-files li{padding:5px 0;border-bottom:1px dashed var(--border)}
+.tax-files b{color:var(--text);font-weight:600}
+.tax-opt{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text);cursor:pointer}
+.tax-opt input{width:16px;height:16px;accent-color:var(--accent)}
 </style>
 </head>
 <body>
@@ -1021,6 +1040,10 @@ tbody tr.clickable:hover td{background:#F8FAFC}
     <button class="nav-btn" id="nb-vendors" onclick="nav('vendors',this)">
       <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z"/></svg>
       <span>1099 / Vendors</span>
+    </button>
+    <button class="nav-btn" id="nb-tax" onclick="nav('tax',this)">
+      <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+      <span>Tax Records</span>
     </button>
     <button class="nav-btn" id="nb-backup" onclick="openBackup()">
       <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
@@ -1197,6 +1220,17 @@ tbody tr.clickable:hover td{background:#F8FAFC}
   </div>
 
   <!-- ── VENDORS / 1099 PAGE ── -->
+  <div class="page" id="pg-tax">
+    <div class="page-header">
+      <div><div class="ph-title">Tax Records</div><div class="ph-sub">Everything your CPA needs for the year, in one download</div></div>
+      <div class="ph-actions"><button class="btn btn-dark" onclick="downloadTaxPackage()" id="taxDlBtn"><span class="ic ic-download"></span> Download CPA package</button></div>
+    </div>
+    <div class="page-body">
+      <div class="month-pills" id="taxYears" style="margin-bottom:20px"></div>
+      <div id="taxContent"></div>
+    </div>
+  </div>
+
   <div class="page" id="pg-vendors">
     <div class="page-header">
       <div>
@@ -1302,6 +1336,9 @@ tbody tr.clickable:hover td{background:#F8FAFC}
         </button>
         <button class="btn btn-ghost" style="justify-content:flex-start;gap:12px;padding:14px 16px;font-size:16px" onclick="closeModal('mMobMore');nav('vendors',$('nb-vendors'));mobTabActive(null)">
           <span class="ic ic-clipboard"></span> <span>1099 / Vendors</span>
+        </button>
+        <button class="btn btn-ghost" style="justify-content:flex-start;gap:12px;padding:14px 16px;font-size:16px" onclick="closeModal('mMobMore');nav('tax',$('nb-tax'));mobTabActive(null)">
+          <span class="ic ic-notes"></span> <span>Tax Records</span>
         </button>
         <div style="border-top:1px solid var(--border);margin:4px 0"></div>
         <button class="btn btn-ghost" style="justify-content:flex-start;gap:12px;padding:14px 16px;font-size:16px" onclick="closeModal('mMobMore');openDeal()">
@@ -1992,6 +2029,7 @@ function rerenderCurrent(){
     if(curPage==='vehicle'){if(cars.find(c=>c.id===vdCarId))renderVehiclePage();else vdBack();return;}
     renderAll();
     if(curPage==='money')renderMoney();
+    if(curPage==='tax')renderTax();
     if(dpCarId&&$('dp')&&$('dp').classList.contains('open')){if(cars.find(c=>c.id===dpCarId))renderDP();else closeDP();}
   }catch(e){console.error(e);}
 }
@@ -2392,6 +2430,7 @@ function nav(pg,el){
   if(pg==='money')renderMoney();
   if(pg==='addexp')renderAddExp();
   if(pg==='vendors')renderVendors();
+  if(pg==='tax')renderTax();
   // vehicle detail page: no sidebar nav item, just keep parent nav-btn highlighted
 }
 
@@ -2559,7 +2598,7 @@ function renderVehiclePage(){
 
   // Header
   $('vd-title').textContent=cname(c);
-  const backMap={sold:'Sold Vehicles',inventory:'Inventory',dashboard:'Dashboard',pl:'P&L',vendors:'Vendors',bizexp:'Business Expenses',addexp:'Add Expense',money:'Portfolio'};
+  const backMap={tax:'Tax Records',sold:'Sold Vehicles',inventory:'Inventory',dashboard:'Dashboard',pl:'P&L',vendors:'Vendors',bizexp:'Business Expenses',addexp:'Add Expense',money:'Portfolio'};
   $('vd-back-label').textContent=backMap[vdFromPage]||'Back';
   $('vd-sub').innerHTML=`<span style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text-3)">${esc(c.vin||'')}</span>
     ${c.stock?`<span style="margin-left:8px;font-size:12px;color:var(--text-2)">Stock: ${esc(c.stock)}</span>`:''}
@@ -4959,6 +4998,233 @@ function weeklyAgingNudge(){
     const tied=aged.reduce((s,c)=>s+allIn(c),0);
     toast(`Weekly check: ${aged.length} car${aged.length!==1?'s':''} over ${AGED_DAYS} days (${fmtShort(tied)} tied up). Review prices on the Dashboard.`,'info',9000);
   }catch(e){}
+}
+
+// ── TAX RECORDS (year summary, CPA checklist, CPA package download) ──
+let taxYear=null,taxOpen={};
+function taxYears(){
+  const ys=new Set(getVendorYears());ys.add(todayLocal().slice(0,4));
+  return [...ys].filter(y=>/^\d{4}$/.test(y)&&y<=todayLocal().slice(0,4)).sort().reverse();
+}
+function defaultTaxYear(){const t=todayLocal();return Number(t.slice(5,7))<=4?String(Number(t.slice(0,4))-1):t.slice(0,4);}
+function taxData(y){
+  const end=y+'-12-31',done=todayLocal()>end;
+  const S=plMonthStats(y);
+  const sold=S.ms.slice().sort((a,b)=>(a.soldDate||'').localeCompare(b.soldDate||''));
+  const inv=cars.filter(c=>c.purchaseDate&&c.purchaseDate<=end&&!(c.status==='Sold'&&c.soldDate&&c.soldDate<=end));
+  const noDate=cars.filter(c=>c.status!=='Sold'&&!c.purchaseDate);
+  const biz=bizExps.filter(e=>(e.date||'').startsWith(y)).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+  const moves=capitalMoves.filter(m=>(m.date||'').startsWith(y)).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+  const vendors=buildVendorData(y),v1099=vendors.filter(v=>v.total>=600);
+  const vexp=[];
+  [...sold,...inv].forEach(c=>(c.expenses||[]).forEach(e=>vexp.push({c,e})));
+  const months=[];for(let m=1;m<=12;m++){const k=y+'-'+String(m).padStart(2,'0');months.push(plMonthStats(k));}
+  const checks=[];
+  const add=(id,level,title,detail,items)=>checks.push({id,level,title,detail,items:items||[]});
+  const noSale=sold.filter(c=>!(Number(c.salePrice)>0));
+  add('sale',noSale.length?'bad':'ok',noSale.length?`${noSale.length} sold car${noSale.length!==1?'s':''} missing a sale price`:'Every sold car has a sale price','Sales are your income — each one needs the price.',noSale);
+  const noBuy=sold.filter(c=>!(Number(c.price)>0));
+  add('buy',noBuy.length?'bad':'ok',noBuy.length?`${noBuy.length} sold car${noBuy.length!==1?'s':''} missing a purchase price`:'Every sold car has a purchase price','Purchase price is your biggest cost; without it profit looks too high.',noBuy);
+  const owed=sold.filter(c=>c.dealPayments&&c.dealPayments.length&&dealBalance(c)>0.005);
+  add('owed',owed.length?'warn':'ok',owed.length?`${owed.length} sale${owed.length!==1?'s':''} not fully paid (${fmt(owed.reduce((s,c)=>s+dealBalance(c),0))} owed)`:'All sales are paid in full','Your CPA will ask about money still owed at year end.',owed);
+  const noRc=vexp.filter(x=>!x.e.receipt&&!(isConsignCar(x.c)&&isConsignorExp(x.e)));
+  add('rcpt',noRc.length?'warn':'ok',noRc.length?`${noRc.length} car expense${noRc.length!==1?'s':''} without a receipt (${fmt(noRc.reduce((s,x)=>s+Number(x.e.amount||0),0))})`:'Every car expense has a receipt','Receipts back up your deductions if you are ever audited. Add them from each car page.',[...new Set(noRc.map(x=>x.c))]);
+  const noVend=biz.filter(e=>!(e.vendor||'').trim());
+  add('bizv',noVend.length?'warn':'ok',noVend.length?`${noVend.length} business expense${noVend.length!==1?'s':''} with no vendor name`:'Every business expense has a vendor','Vendor names are needed for 1099s.',[]);
+  add('1099',v1099.length?'info':'ok',v1099.length?`${v1099.length} vendor${v1099.length!==1?'s':''} paid $600 or more — check if they need a 1099`:'No vendors over $600','1099s are due by January 31. Corporations and card payments usually don\'t need one; ask your CPA.',[]);
+  add('inv',noDate.length?'warn':'ok',noDate.length?`${noDate.length} car${noDate.length!==1?'s':''} in stock with no purchase date`:'Every car in stock has a purchase date','Purchase dates decide which year-end inventory a car belongs to.',noDate);
+  const invCost=inv.reduce((s,c)=>s+allIn(c),0),invMine=inv.reduce((s,c)=>s+orionMoney(c),0);
+  const mIn=moves.filter(m=>m.type==='in').reduce((s,m)=>s+Number(m.amount||0),0),mOut=moves.filter(m=>m.type!=='in').reduce((s,m)=>s+Number(m.amount||0),0);
+  return {y,end,done,S,sold,inv,biz,moves,vendors,v1099,vexp,months,checks,invCost,invMine,mIn,mOut};
+}
+function renderTax(){
+  const ys=taxYears();if(!taxYear||!ys.includes(taxYear))taxYear=ys.includes(defaultTaxYear())?defaultTaxYear():ys[0];
+  $('taxYears').innerHTML=ys.map(y=>`<button class="mpill ${y===taxYear?'active':''}" onclick="taxYear='${y}';renderTax()">${y}</button>`).join('');
+  const D=taxData(taxYear),S=D.S;
+  const row=(label,v,cls='',extra='')=>`<div class="cost-row ${cls}"><span class="cost-label">${label}</span><span class="cost-amount"${extra}>${v}</span></div>`;
+  const neg=v=>v?'−'+fmt(v):fmt(0);
+  const bad=D.checks.filter(c=>c.level==='bad').length,warn=D.checks.filter(c=>c.level==='warn').length;
+  const lvlIc={ok:'check-circle',bad:'x-circle',warn:'alert',info:'info'};
+  $('taxContent').innerHTML=`
+    ${D.done?'':`<div class="tax-note"><span class="ic ic-info"></span> ${taxYear} isn't over yet — numbers will keep changing until December 31.</div>`}
+    <div class="pl-heroes">
+      <div class="card"><div class="pl-hero"><div class="pl-hero-label">Gross sales</div><div class="pl-hero-val" style="color:var(--blue)">${fmtShort(S.rev)}</div><div class="pl-hero-sub">${S.n} car${S.n!==1?'s':''} sold</div></div></div>
+      <div class="card"><div class="pl-hero"><div class="pl-hero-label">Profit on cars</div><div class="pl-hero-val ${S.gross>=0?'pos':'neg'}">${S.gross<0?'−':'+'}${fmtShort(Math.abs(S.gross))}</div><div class="pl-hero-sub">after cost of cars sold</div></div></div>
+      <div class="card"><div class="pl-hero"><div class="pl-hero-label">Business expenses</div><div class="pl-hero-val" style="color:var(--text-2)">${fmtShort(S.overhead)}</div><div class="pl-hero-sub">${S.nBiz} item${S.nBiz!==1?'s':''}</div></div></div>
+      <div class="card"><div class="pl-hero"><div class="pl-hero-label">Net ${S.net>=0?'profit':'loss'}</div><div class="pl-hero-val ${S.net>=0?'pos':'neg'}">${S.net<0?'−':'+'}${fmtShort(Math.abs(S.net))}</div><div class="pl-hero-sub">before taxes</div></div></div>
+    </div>
+    <div class="pl-two">
+      <div class="card"><div class="card-head"><div><div class="card-title">Ready for your CPA?</div><div class="card-sub">${bad?`${bad} thing${bad!==1?'s':''} to fix`:warn?`${warn} thing${warn!==1?'s':''} to check`:'Looks complete'}</div></div></div>
+        <div class="tax-checks">${D.checks.map(c=>`<div class="tax-check ${c.level}">
+          <span class="ic ic-${lvlIc[c.level]}"></span>
+          <div style="flex:1;min-width:0"><div class="tax-check-title">${c.title}</div><div class="tax-check-sub">${c.detail}</div>
+          ${c.items.length&&c.level!=='ok'?`<button class="tax-show" onclick="taxOpen['${c.id}']=!taxOpen['${c.id}'];renderTax()">${taxOpen[c.id]?'Hide':'Show'} cars</button>${taxOpen[c.id]?`<div class="tax-items">${c.items.slice(0,25).map(x=>`<button onclick="openVehiclePage('${x.id}','tax')">${esc(cname(x))} <span>${esc(x.stock||'')}</span></button>`).join('')}${c.items.length>25?`<div class="tax-check-sub">+${c.items.length-25} more</div>`:''}</div>`:''}`:''}
+          ${c.id==='1099'&&c.level==='info'?`<button class="tax-show" onclick="vendorYear='${taxYear}';nav('vendors',$('nb-vendors'))">Open 1099 / Vendors</button>`:''}
+          </div></div>`).join('')}</div>
+      </div>
+      <div class="card"><div class="card-head"><div><div class="card-title">CPA package</div><div class="card-sub">One .zip file to email or upload to your CPA</div></div></div>
+        <div style="padding:14px 20px 18px">
+          <ul class="tax-files">
+            <li><b>Tax-Summary-${taxYear}.pdf</b> — income, costs, expenses, inventory, 1099 list</li>
+            <li><b>Sales</b> — every car sold (${D.sold.length})</li>
+            <li><b>Car-Expenses</b> — costs on cars sold or in stock (${D.vexp.length})</li>
+            <li><b>Business-Expenses</b> — rent, fees, phone… (${D.biz.length})</li>
+            <li><b>Inventory-Dec-31</b> — cars in stock at year end (${D.inv.length})</li>
+            <li><b>Vendors-1099</b> — total paid per vendor (${D.vendors.length})</li>
+            <li><b>Monthly-Summary</b> and <b>Owner-Money-In-Out</b> (${D.moves.length})</li>
+          </ul>
+          <label class="tax-opt"><input type="checkbox" id="taxRcpt" checked> Include receipt photos (${D.vexp.filter(x=>x.e.receipt).length})</label>
+          <button class="btn btn-dark" id="taxDlBtn2" style="width:100%;justify-content:center;margin-top:12px" onclick="downloadTaxPackage()"><span class="ic ic-download"></span> Download CPA package for ${taxYear}</button>
+          <div class="tax-check-sub" style="margin-top:10px">Spreadsheets open in Excel or Google Sheets. Your CPA decides the final tax treatment.</div>
+        </div>
+      </div>
+    </div>
+    <div class="pl-two">
+      <div class="card"><div class="card-head"><div class="card-title">Tax summary — ${taxYear}</div></div><div style="padding:6px 8px">
+        ${row('<strong>Gross sales</strong> <span class="pl-note">(cars sold)</span>',fmt(S.rev))}
+        ${row('Purchase prices of cars sold',neg(S.purchase),'indent-row')}
+        ${row('Car expenses (repairs, transport, fees…)',neg(S.recon),'indent-row')}
+        ${S.pack?row('Pack fees',neg(S.pack),'indent-row'):''}
+        ${S.consign?row('Consignor share of profit',neg(S.consign),'indent-row'):''}
+        ${row('<strong>Profit on cars</strong>',`<strong>${S.gross<0?'−':''}${fmt(Math.abs(S.gross))}</strong>`,'subtotal-row',` style="color:${S.gross>=0?'var(--green)':'var(--red)'}"`)}
+        ${Object.entries(S.overByCat).sort((a,b)=>b[1]-a[1]).map(([k,v])=>row(esc(k),neg(v),'indent-row')).join('')||row('<span class="pl-note">No business expenses</span>','—','indent-row')}
+        ${row(`Net ${S.net>=0?'profit':'loss'}`,`${S.net<0?'−':''}${fmt(Math.abs(S.net))}`,'total-row',` style="color:${S.net>=0?'var(--green)':'var(--red)'}"`)}
+        <div style="height:8px"></div>
+        ${row(`<strong>Inventory ${D.done?'on Dec 31':'today'}</strong> <span class="pl-note">(${D.inv.length} cars, at cost)</span>`,fmt(D.invCost))}
+        ${D.invMine!==D.invCost?row('Orion One\'s money in it',fmt(D.invMine),'indent-row'):''}
+        ${D.mIn||D.mOut?row('Owner money put in',fmt(D.mIn),'indent-row')+row('Owner money taken out',fmt(D.mOut),'indent-row'):''}
+      </div></div>
+      <div class="card"><div class="card-head"><div class="card-title">By month</div></div>
+        <div class="tbl-wrap"><table><thead><tr><th>Month</th><th>Sold</th><th>Sales</th><th>Profit on cars</th><th>Business exp.</th><th>Net</th></tr></thead>
+        <tbody>${D.months.map(M=>`<tr class="clickable" onclick="plMonth='${M.m}';nav('pl',$('nb-pl'))"><td>${fmtMo(M.m)}</td><td>${M.n||'—'}</td><td>${M.rev?fmt(M.rev):'—'}</td><td>${M.n?fmt(M.gross):'—'}</td><td>${M.overhead?fmt(M.overhead):'—'}</td><td style="color:${M.net>=0?'var(--green)':'var(--red)'}">${M.n||M.overhead?fmt(M.net):'—'}</td></tr>`).join('')}</tbody>
+        <tfoot><tr class="pl-tfoot"><td>Total</td><td>${S.n}</td><td>${fmt(S.rev)}</td><td>${fmt(S.gross)}</td><td>${fmt(S.overhead)}</td><td>${fmt(S.net)}</td></tr></tfoot></table></div>
+      </div>
+    </div>`;
+}
+// CSV with Excel-safe text (no formula injection), UTF-8 BOM
+function csvOf(rows){
+  const cell=v=>{if(typeof v==='number')return String(Math.round(v*100)/100);let t=String(v==null?'':v);if(/^[=+\-@\t\r]/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"';};
+  return '﻿'+rows.map(r=>r.map(cell).join(',')).join('\r\n');
+}
+// Minimal ZIP writer (stored, no compression)
+const CRC_T=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
+function crc32(u){let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRC_T[(c^u[i])&0xFF]^(c>>>8);return(c^0xFFFFFFFF)>>>0;}
+function makeZip(files){
+  const enc=new TextEncoder(),parts=[],cd=[];let off=0;
+  const d=new Date(),dt=((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate(),tm=(d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1);
+  files.forEach(f=>{
+    const name=enc.encode(f.name),data=typeof f.data==='string'?enc.encode(f.data):f.data,crc=crc32(data);
+    const h=new DataView(new ArrayBuffer(30));
+    h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(8,0,true);h.setUint16(10,tm,true);h.setUint16(12,dt,true);
+    h.setUint32(14,crc,true);h.setUint32(18,data.length,true);h.setUint32(22,data.length,true);h.setUint16(26,name.length,true);h.setUint16(28,0,true);
+    parts.push(h.buffer,name,data);
+    const c=new DataView(new ArrayBuffer(46));
+    c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(10,0,true);c.setUint16(12,tm,true);c.setUint16(14,dt,true);
+    c.setUint32(16,crc,true);c.setUint32(20,data.length,true);c.setUint32(24,data.length,true);c.setUint16(28,name.length,true);
+    c.setUint32(42,off,true);
+    cd.push(c.buffer,name);
+    off+=30+name.length+data.length;
+  });
+  const cdSize=cd.reduce((s,b)=>s+(b.byteLength||b.length),0);
+  const e=new DataView(new ArrayBuffer(22));
+  e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cdSize,true);e.setUint32(16,off,true);
+  return new Blob([...parts,...cd,e.buffer],{type:'application/zip'});
+}
+function taxPDF(D){
+  const{jsPDF}=window.jspdf,doc=new jsPDF({unit:'pt',format:'letter'}),S=D.S;
+  const W=612,M=48;let y=M;
+  const money=v=>(v<0?'-':'')+'$'+Math.abs(Number(v)||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const need=h=>{if(y+h>792-M){doc.addPage();y=M;}};
+  const line=(label,val,o={})=>{need(16);doc.setFont('helvetica',o.bold?'bold':'normal');doc.setFontSize(o.size||10);doc.setTextColor(o.muted?120:30);doc.text(String(label),M+(o.indent||0),y);if(val!=null)doc.text(String(val),W-M,y,{align:'right'});y+=o.gap||15;};
+  const head=t=>{need(40);y+=8;doc.setFillColor(241,245,249);doc.rect(M,y-12,W-2*M,20,'F');line(t,null,{bold:true,size:11,gap:20});};
+  const rule=()=>{need(10);doc.setDrawColor(210);doc.line(M,y-6,W-M,y-6);y+=4;};
+  doc.setFont('helvetica','bold');doc.setFontSize(20);doc.setTextColor(26,48,86);doc.text('Orion One',M,y);
+  doc.setFontSize(11);doc.setFont('helvetica','normal');doc.setTextColor(120);doc.text('Tax Summary '+D.y,W-M,y,{align:'right'});y+=20;
+  line('Year: January 1 - December 31, '+D.y+(D.done?'':'  (year not finished when prepared)'),null,{muted:true});
+  line('Prepared '+new Date().toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})+' from Orion One records',null,{muted:true,gap:10});
+  head('Income and cost of cars sold');
+  line('Gross sales ('+S.n+' cars sold)',money(S.rev),{bold:true});
+  line('Purchase prices of cars sold',money(-S.purchase),{indent:12});
+  line('Car expenses (repairs, transport, auction fees, detailing)',money(-S.recon),{indent:12});
+  if(S.pack)line('Pack fees',money(-S.pack),{indent:12});
+  if(S.consign)line('Consignor share of profit (consignment cars)',money(-S.consign),{indent:12});
+  rule();line('Profit on cars',money(S.gross),{bold:true});
+  head('Business expenses');
+  const cats=Object.entries(S.overByCat).sort((a,b)=>b[1]-a[1]);
+  cats.forEach(([k,v])=>line(k,money(v),{indent:12}));if(!cats.length)line('None recorded',null,{muted:true,indent:12});
+  rule();line('Total business expenses',money(S.overhead),{bold:true});
+  need(30);y+=6;line('Net profit before taxes',money(S.net),{bold:true,size:12,gap:20});
+  head('Inventory and owner money');
+  line('Cars in stock '+(D.done?'on December 31':'today')+' ('+D.inv.length+'), at cost',money(D.invCost));
+  if(D.invMine!==D.invCost)line("Orion One's own money in that inventory (consignor's share excluded)",money(D.invMine),{indent:12});
+  line('Owner money put into the business',money(D.mIn));
+  line('Owner money taken out',money(D.mOut));
+  head('Vendors paid $600 or more (check for 1099)');
+  if(D.v1099.length)D.v1099.forEach(v=>line(v.vendor,money(v.total),{indent:12}));else line('None',null,{muted:true,indent:12});
+  head('By month');
+  need(16);doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor(120);
+  const cols=[M,M+110,M+170,M+270,M+370,W-M];
+  ['Month','Sold','Sales','Profit on cars','Business exp.','Net'].forEach((t,i)=>doc.text(t,cols[i],y,i?{align:'right'}:undefined));y+=14;
+  doc.setFont('helvetica','normal');doc.setTextColor(30);
+  D.months.forEach(Mo=>{need(14);[fmtMo(Mo.m),String(Mo.n),money(Mo.rev),money(Mo.gross),money(Mo.overhead),money(Mo.net)].forEach((t,i)=>doc.text(t,cols[i],y,i?{align:'right'}:undefined));y+=13;});
+  head('Checklist');
+  D.checks.forEach(c=>line((c.level==='ok'?'OK   ':c.level==='bad'?'FIX  ':'CHECK  ')+c.title.replace(/—/g,'-'),null,{indent:12,muted:c.level==='ok'}));
+  need(40);y+=10;line('Files in this package: Sales, Car-Expenses, Business-Expenses, Inventory-Dec-31, Vendors-1099,',null,{muted:true,size:9,gap:12});
+  line('Monthly-Summary, Owner-Money-In-Out (CSV), and receipt photos if included. Final tax treatment is up to your CPA.',null,{muted:true,size:9});
+  return new Uint8Array(doc.output('arraybuffer'));
+}
+async function downloadTaxPackage(){
+  if(!window.jspdf){toast('PDF tool not loaded — check your connection','er');return;}
+  const y=taxYear||defaultTaxYear(),D=taxData(y),btns=[$('taxDlBtn'),$('taxDlBtn2')];
+  const busy=t=>btns.forEach(b=>{if(b){b.disabled=!!t;b.innerHTML=t?`<span class="ic ic-refresh spin"></span> ${t}`:'<span class="ic ic-download"></span> Download CPA package';}});
+  busy('Building…');
+  try{
+    const files=[];const pre=y+'-';
+    const fname=s=>String(s||'').replace(/[^\w.-]+/g,'-').replace(/-+/g,'-').replace(/^-|-$/g,'').slice(0,40)||'x';
+    // receipts first so the expense sheet can name each file
+    const withRc=$('taxRcpt')&&$('taxRcpt').checked?D.vexp.filter(x=>x.e.receipt):[];
+    const rcName=new Map(),rcFiles=[];
+    if(withRc.length){
+      busy('Getting receipts…');
+      for(let i=0;i<withRc.length;i+=100){
+        const chunk=withRc.slice(i,i+100);
+        const{data}=await _supa.storage.from('receipts').createSignedUrls(chunk.map(x=>x.e.receipt),600);
+        await Promise.all((data||[]).map(async(r,j)=>{
+          if(!r||!r.signedUrl)return;
+          try{const res=await fetch(r.signedUrl);if(!res.ok)return;const buf=new Uint8Array(await res.arrayBuffer());
+            const x=chunk[j],ext=(x.e.receipt.split('.').pop()||'jpg').toLowerCase();
+            const n=`receipts/${fname(x.c.stock||x.c.vin)}_${fname(x.e.vendor||x.e.category)}_${Number(x.e.amount||0).toFixed(0)}_${x.e.id}.${ext}`;
+            rcName.set(x.e,n);rcFiles.push({name:pre+n,data:buf});}catch(_){}
+        }));
+      }
+    }
+    busy('Building…');
+    files.push({name:pre+'Tax-Summary-'+y+'.pdf',data:taxPDF(D)});
+    const payMethods=c=>[...new Set((c.dealPayments||[]).map(p=>p.method).filter(Boolean))].join(' / ')||c.dealPayment||'';
+    files.push({name:pre+'Sales-'+y+'.csv',data:csvOf([['Date sold','Stock #','VIN','Year','Make','Model','Buyer','Deal type','Payment method','Sale price','Purchase price','Car expenses','Pack fee','Consignor share','Total cost','Profit','Still owed','Consignment','Consignor'],
+      ...D.sold.map(c=>[c.soldDate||'',c.stock||'',c.vin||'',c.year||'',c.make||'',c.model||'',c.buyer||'',c.dealType||'',payMethods(c),Number(c.salePrice||0),Number(c.price||0),expTotal(c),Number(c.packFee||0),consignorAmount(c),allIn(c)+consignorAmount(c),profit(c),c.dealPayments&&c.dealPayments.length?Math.max(0,dealBalance(c)):0,isConsignCar(c)?'Yes':'No',isConsignCar(c)?consignorLabel(c):''])])});
+    const yEnd=D.end;
+    files.push({name:pre+'Car-Expenses-'+y+'.csv',data:csvOf([['Stock #','VIN','Vehicle','Car status','Category','Vendor','Description','Amount','Paid by','Receipt file'],
+      ...D.vexp.map(({c,e})=>[c.stock||'',c.vin||'',cname(c),c.status==='Sold'&&c.soldDate&&c.soldDate<=yEnd?'Sold '+c.soldDate:'In stock at year end',e.category||'',e.vendor||'',e.desc||'',Number(e.amount||0),isConsignCar(c)&&isConsignorExp(e)?consignorLabel(c)+' (paid back at sale)':'Orion One',rcName.get(e)||(e.receipt?'(not included)':'none')])])});
+    files.push({name:pre+'Business-Expenses-'+y+'.csv',data:csvOf([['Date','Category','Vendor','Description','Amount','Recurring','Notes'],
+      ...D.biz.map(e=>[e.date||'',e.cat||'',e.vendor||'',e.desc||'',Number(e.amount||0),e.auto||e.recurId?'Yes':'',e.notes||''])])});
+    files.push({name:pre+'Inventory-Dec-31-'+y+'.csv',data:csvOf([['Stock #','VIN','Year','Make','Model','Purchase date','Source','Purchase price','Car expenses','Pack fee','Total cost','Orion One money','Consignment'],
+      ...D.inv.map(c=>[c.stock||'',c.vin||'',c.year||'',c.make||'',c.model||'',c.purchaseDate||'',[c.source,c.sourceName].filter(Boolean).join(' - '),Number(c.price||0),expTotal(c),Number(c.packFee||0),allIn(c),orionMoney(c),isConsignCar(c)?'Yes':'No'])])});
+    files.push({name:pre+'Vendors-1099-'+y+'.csv',data:csvOf([['Vendor','Car expenses','Business expenses','Payments','Total paid','$600 or more'],
+      ...D.vendors.map(v=>[v.vendor,v.vehicleTotal,v.bizTotal,v.count,v.total,v.total>=600?'YES':'no'])])});
+    files.push({name:pre+'Monthly-Summary-'+y+'.csv',data:csvOf([['Month','Cars sold','Sales','Cost of cars sold','Profit on cars','Business expenses','Net'],
+      ...D.months.map(M=>[M.m,M.n,M.rev,M.carCost+M.consign,M.gross,M.overhead,M.net]),['Total',D.S.n,D.S.rev,D.S.carCost+D.S.consign,D.S.gross,D.S.overhead,D.S.net]])});
+    files.push({name:pre+'Owner-Money-In-Out-'+y+'.csv',data:csvOf([['Date','Type','Amount','Note'],...D.moves.map(m=>[m.date||'',m.type==='in'?'Money in':'Money out',Number(m.amount||0),m.note||''])])});
+    rcFiles.sort((a,b)=>a.name.localeCompare(b.name)).forEach(f=>files.push(f));
+    const folder='Orion-One-Tax-'+y+'/';
+    files.forEach(f=>f.name=folder+f.name.slice(pre.length));
+    const blob=makeZip(files);
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='Orion-One-Tax-'+y+'.zip';document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+    const nr=files.filter(f=>f.name.includes('/receipts/')).length;
+    toast(`CPA package for ${y} downloaded (${files.length-nr} files${nr?` + ${nr} receipts`:''})`);
+  }catch(e){console.error(e);toast('Could not build the package: '+esc(e.message||String(e)),'er');}
+  finally{busy('');if(curPage==='tax')renderTax();}
 }
 
 // ── CONSIGNOR STATEMENT (PDF) ──
