@@ -550,7 +550,7 @@ input::placeholder,textarea::placeholder{color:#a8b3c2;font-style:italic;opacity
 
   /* Modals full screen on mobile */
   .modal-overlay{padding:0;align-items:flex-end}
-  .modal{border-radius:999px 20px 0 0;max-width:100%;max-height:92vh;overflow-y:auto}
+  .modal{border-radius:16px 16px 0 0;max-width:100%;max-height:92vh;overflow-y:auto}
   .modal-lg{max-width:100%}
   .modal-head{padding:20px 18px 0}
   .modal-body{padding:16px 18px}
@@ -563,7 +563,7 @@ input::placeholder,textarea::placeholder{color:#a8b3c2;font-style:italic;opacity
   .frow.cols3{grid-template-columns:1fr 1fr!important}
 
   /* Auth screen */
-  .auth-box{border-radius:999px 20px 0 0;padding:28px 20px calc(28px + env(safe-area-inset-bottom));max-width:100%}
+  .auth-box{border-radius:16px 16px 0 0;padding:28px 20px calc(28px + env(safe-area-inset-bottom));max-width:100%}
   #authScreen{align-items:flex-end}
 
   /* Bottom tab bar */
@@ -994,6 +994,10 @@ tbody tr.clickable:hover td{background:#F8FAFC}
 .tax-files b{color:var(--text);font-weight:600}
 .tax-opt{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text);cursor:pointer}
 .tax-opt input{width:16px;height:16px;accent-color:var(--accent)}
+/* ===== iPhone date fields: keep inside their box ===== */
+.fg{min-width:0}
+.fg input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;min-height:40px;text-align:left}
+.fg input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
 </style>
 </head>
 <body>
@@ -1315,7 +1319,7 @@ tbody tr.clickable:hover td{background:#F8FAFC}
 
 <!-- Mobile "More" sheet -->
 <div class="modal-overlay" id="mMobMore">
-  <div class="modal" style="border-radius:999px 20px 0 0">
+  <div class="modal" style="border-radius:16px 16px 0 0">
     <div class="modal-head">
       <div><div class="modal-title">Menu</div></div>
       <button class="close-btn" onclick="closeModal('mMobMore')"><span class="ic ic-x"></span></button>
@@ -1686,7 +1690,7 @@ tbody tr.clickable:hover td{background:#F8FAFC}
           <div class="frow cols1"><div class="fg"><label>Sale Price ($)</label><input id="d_price" type="number" inputmode="decimal" placeholder="e.g. 15000" oninput="calcProfit()"></div></div>
           <div class="frow">
             <div class="fg"><label>Date of Sale</label><input id="d_date" type="date"></div>
-            <div class="fg"><label>Payment Method</label><select id="d_pay" onchange="toggleDealConsignFields()"><option>Check</option><option>Wire Transfer</option><option>Cash</option><option>Dealer Trade</option><option>Floorplan</option><option>Consignment</option><option>Other</option></select></div>
+            <div class="fg"><label>Payment Method</label><select id="d_pay" onchange="toggleDealConsignFields()"><option>Check</option><option>Zelle</option><option>Wire Transfer</option><option>Cash</option><option>Dealer Trade</option><option>Floorplan</option><option>Consignment</option><option>Other</option></select></div>
           </div>
           <!-- Consignment fields — shown only when Payment Method = Consignment -->
           <div class="frow cols1" id="d_consign_row" style="display:none">
@@ -1744,7 +1748,7 @@ tbody tr.clickable:hover td{background:#F8FAFC}
         <div class="frow" style="align-items:flex-end">
           <div class="fg"><label>Date</label><input id="dp_date" type="date"></div>
           <div class="fg"><label>Amount ($)</label><input id="dp_amt" type="number" inputmode="decimal" placeholder="0.00" min="0" onkeydown="if(event.key==='Enter')addDealPayment()"></div>
-          <div class="fg"><label>Method</label><select id="dp_method"><option>Check</option><option>Wire Transfer</option><option>Cash</option><option>ACH</option><option>Other</option></select></div>
+          <div class="fg"><label>Method</label><select id="dp_method"><option>Check</option><option>Zelle</option><option>Wire Transfer</option><option>Cash</option><option>ACH</option><option>Other</option></select></div>
           <div class="fg" style="max-width:80px"><label>&nbsp;</label><button class="btn btn-dark btn-sm" style="width:100%" onclick="addDealPayment()">+ Add</button></div>
         </div>
         <div id="dealPaymentSummary" style="margin-top:10px"></div>
