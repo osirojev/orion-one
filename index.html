@@ -998,6 +998,11 @@ tbody tr.clickable:hover td{background:#F8FAFC}
 .fg{min-width:0}
 .fg input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;min-height:40px;text-align:left}
 .fg input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
+/* ===== paid with / add proof ===== */
+.exp-rcpt.add{color:var(--text-3);border-style:dashed}
+.exp-rcpt.add:hover{color:var(--accent)}
+.exp-meth{font:500 11px 'DM Sans',sans-serif;color:var(--text-2);background:var(--bg);border:1px solid var(--border);border-radius:999px;padding:1px 6px;cursor:pointer;max-width:110px}
+.exp-meth.empty{color:var(--gold);border-style:dashed;background:transparent}
 </style>
 </head>
 <body>
@@ -2382,6 +2387,45 @@ function paidByHTML(id,c){
   if(!isConsignCar(c))return '';
   return `<div class="paidby-line"><label for="${id}">Paid by</label><select id="${id}"><option value="orion">Orion One</option><option value="consignor">${esc(consignorLabel(c))}</option></select></div>`;
 }
+// How an expense was paid (Zelle/check/card = a bank record exists)
+const PAY_METHODS=['Zelle','Cash','Check','Card','ACH / Wire','Other'];
+const BANK_METHODS=['Zelle','Check','Card','ACH / Wire'];
+function lastPayMethod(){const m=localStorage.getItem('orionPayMethod');return PAY_METHODS.includes(m)?m:'Zelle';}
+function payWithHTML(id){const cur=lastPayMethod();return `<div class="paidby-line"><label for="${id}">Paid with</label><select id="${id}">${PAY_METHODS.map(m=>`<option${m===cur?' selected':''}>${m}</option>`).join('')}</select></div>`;}
+function readPayWith(id){const el=$(id);const m=el&&PAY_METHODS.includes(el.value)?el.value:'';if(m)localStorage.setItem('orionPayMethod',m);return m;}
+function setExpMethod(carId,expId,m){
+  const c=cars.find(x=>x.id===carId),e=c&&(c.expenses||[]).find(x=>x.id===expId);if(!e)return;
+  if(PAY_METHODS.includes(m))e.method=m;else delete e.method;
+  save();toast(m?`Marked as paid with ${m}`:'Payment method cleared');
+}
+// Attach a Zelle screenshot / invoice / photo to an expense that is already saved
+function attachProof(carId,expId){
+  const inp=document.createElement('input');inp.type='file';inp.accept='image/*,application/pdf';
+  inp.onchange=async()=>{
+    const f=inp.files&&inp.files[0];if(!f)return;
+    try{
+      let mediaType,b64;
+      if(f.type==='application/pdf'){
+        if(f.size>10*1024*1024)throw new Error('PDF is over 10 MB');
+        const u=new Uint8Array(await f.arrayBuffer());let bin='';for(let i=0;i<u.length;i+=8192)bin+=String.fromCharCode.apply(null,u.subarray(i,i+8192));
+        mediaType='application/pdf';b64=btoa(bin);
+      }else{
+        const url=URL.createObjectURL(f);const img=new Image();
+        await new Promise((ok,bad)=>{img.onload=ok;img.onerror=()=>bad(new Error('Could not read that image'));img.src=url;});
+        const k=Math.min(1,1800/Math.max(img.width,img.height));const cv=document.createElement('canvas');
+        cv.width=Math.round(img.width*k);cv.height=Math.round(img.height*k);
+        const cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);cx.drawImage(img,0,0,cv.width,cv.height);URL.revokeObjectURL(url);
+        mediaType='image/jpeg';b64=cv.toDataURL('image/jpeg',0.85).split(',')[1];
+      }
+      const c=cars.find(x=>x.id===carId),e=c&&(c.expenses||[]).find(x=>x.id===expId);if(!e)return;
+      e.receipt='pending';save();
+      if(curPage==='vehicle'&&vdCarId===carId)renderVehiclePage();
+      await uploadReceipt(carId,expId,{mediaType,fileBase64:b64});
+      if(e.receipt&&e.receipt!=='pending')toast('Proof attached');
+    }catch(err){toast(esc(err.message||'Could not attach the file'),'er');}
+  };
+  inp.click();
+}
 function readPaidBy(id,c){if(!isConsignCar(c))return null;const el=$(id);return el&&el.value==='consignor'?'consignor':'orion';}
 function paidChip(c,e,onclick){
   if(!isConsignCar(c))return '';
@@ -2516,7 +2560,7 @@ function renderDP(){
     return`<div class="cost-row"><span class="cost-label indent" style="flex-direction:column;align-items:flex-start;gap:1px"><span style="display:flex;align-items:center;gap:6px">↳ <strong>${esc(label)}</strong>${c.status!=='Sold'?`<button class="exp-remove" onclick="delExp('${c.id}',${i})" title="Remove"><span class="ic ic-x"></span></button>`:''}</span><span style="font-size:11px;color:var(--text-3);padding-left:14px;display:flex;gap:6px;align-items:center">${e.category} ${paidChip(c,e,c.status!=='Sold'?`togglePaidBy('${c.id}',${i})`:'')}</span></span><span class="cost-amount">${fmt(e.amount)}</span></div>`;
   }).join('');
 
-  const qadd=c.status!=='Sold'?`<div class="qadd"><div class="qadd-label">+ Add Expense</div>${paidByHTML('qa_paid',c)}<div class="qadd-row">
+  const qadd=c.status!=='Sold'?`<div class="qadd"><div class="qadd-label">+ Add Expense</div>${paidByHTML('qa_paid',c)}${payWithHTML('qa_meth')}<div class="qadd-row">
     <select id="qa_cat">${CATS.map(ct=>`<option>${ct}</option>`).join('')}</select>
     <input id="qa_vendor" type="text" placeholder="Vendor (e.g. Autozone)">
     <input id="qa_desc" type="text" placeholder="Description (e.g. Brake pads)">
@@ -2687,10 +2731,11 @@ function renderVehiclePage(){
     return`<div class="cost-row">
       <span class="cost-label indent" style="flex-direction:column;align-items:flex-start;gap:1px">
         <span style="display:flex;align-items:center;gap:6px">↳ <strong>${esc(label)}</strong>
-          ${e.receipt==='pending'?'<span class="exp-rcpt pending">saving receipt…</span>':e.receipt?`<button class="exp-rcpt" onclick="viewReceipt('${esc(e.receipt)}')" title="View receipt"><span class="ic ic-notes"></span>Receipt</button>`:''}
+          ${e.receipt==='pending'?'<span class="exp-rcpt pending">saving receipt…</span>':e.receipt?`<button class="exp-rcpt" onclick="viewReceipt('${esc(e.receipt)}')" title="View receipt"><span class="ic ic-notes"></span>Receipt</button>`:`<button class="exp-rcpt add" onclick="attachProof('${c.id}','${esc(e.id)}')" title="Attach a Zelle screenshot, invoice or photo"><span class="ic ic-upload"></span>Add proof</button>`}
           <button class="exp-remove" onclick="delExpVD('${c.id}',${i})" title="Remove"><span class="ic ic-x"></span></button>
         </span>
-        <span style="font-size:11px;color:var(--text-3);padding-left:14px;display:flex;gap:6px;align-items:center">${esc(e.category)} ${paidChip(c,e,`togglePaidBy('${c.id}',${i})`)}</span>
+        <span style="font-size:11px;color:var(--text-3);padding-left:14px;display:flex;gap:6px;align-items:center;flex-wrap:wrap">${esc(e.category)} ${paidChip(c,e,`togglePaidBy('${c.id}',${i})`)}
+          <select class="exp-meth${e.method?'':' empty'}" onchange="setExpMethod('${c.id}','${esc(e.id)}',this.value);this.classList.toggle('empty',!this.value)" title="How this was paid"><option value="">Paid with?</option>${PAY_METHODS.map(m=>`<option${e.method===m?' selected':''}>${m}</option>`).join('')}</select></span>
       </span>
       <span class="cost-amount">${fmt(e.amount)}</span>
     </div>`;
@@ -2699,7 +2744,7 @@ function renderVehiclePage(){
   const qaddVD=`<div class="qadd">
     <div class="qadd-label" style="display:flex;align-items:center;justify-content:space-between;gap:8px">+ Add Expense <button class="btn btn-ghost btn-xs" onclick="$('rcpt_in').click()"><span class="ic ic-camera"></span> Scan receipt</button></div>
     <input type="file" id="rcpt_in" accept="image/*,application/pdf" style="display:none" onchange="scanReceipt('${c.id}',this)">
-    ${paidByHTML('vd_qa_paid',c)}
+    ${paidByHTML('vd_qa_paid',c)}${payWithHTML('vd_qa_meth')}
     <div class="qadd-row">
       <select id="vd_qa_cat">${CATS.map(ct=>`<option>${ct}</option>`).join('')}</select>
       <div class="ac-wrap" style="flex:1;min-width:120px">
@@ -2827,6 +2872,7 @@ function vdQaExp(id){
   const desc=($('vd_qa_desc')||{}).value?.trim()||'';
   const exp={id:uid(),category:cat,vendor,desc,amount:amt};
   const pb=readPaidBy('vd_qa_paid',c);if(pb)exp.paidBy=pb;
+  const pm=readPayWith('vd_qa_meth');if(pm)exp.method=pm;
   const pr=window.__pendingReceipt;window.__pendingReceipt=null;
   if(pr&&pr.carId===id)exp.receipt='pending';
   c.expenses.push(exp);
@@ -3079,6 +3125,7 @@ function qaExp(id){
   const desc=($('qa_desc')||{}).value?.trim()||'';
   const exp={id:uid(),category:cat,vendor,desc,amount:amt};
   const pb=readPaidBy('qa_paid',c);if(pb)exp.paidBy=pb;
+  const pm=readPayWith('qa_meth');if(pm)exp.method=pm;
   c.expenses.push(exp);
   save();renderAll();renderDP();
   $('qa_amt').value='';
@@ -4275,7 +4322,7 @@ function aeVehicleCard(c){
       <!-- Add new expense form -->
       <div style="background:#F8FAFC;border:1.5px dashed var(--border-strong);border-radius:var(--r-sm);padding:14px" id="ae_form_${c.id}">
         <div style="font-size:11px;font-weight:700;color:var(--text-3);text-transform:uppercase;letter-spacing:1px;margin-bottom:10px"><span class="ic ic-plus"></span> Add New Expense</div>
-        ${paidByHTML('ae_paid_'+c.id,c)}
+        ${paidByHTML('ae_paid_'+c.id,c)}${payWithHTML('ae_meth_'+c.id)}
         <div style="display:grid;grid-template-columns:140px 1fr 1fr 120px auto;gap:8px;align-items:center">
           <select id="ae_cat_${c.id}" style="padding:8px 10px;border:1.5px solid var(--border);border-radius:var(--r-sm);font-family:'DM Sans',sans-serif;font-size:13px;color:var(--text);background:var(--surface);outline:none;width:100%">
             ${CATS.map(cat=>`<option>${cat}</option>`).join('')}
@@ -4319,6 +4366,7 @@ function aeSaveExp(carId){
     amount:amt
   };
   const pb=readPaidBy('ae_paid_'+carId,c);if(pb)exp.paidBy=pb;
+  const pm=readPayWith('ae_meth_'+carId);if(pm)exp.method=pm;
   const pr=__aePending;__aePending=null;if(pr)exp.receipt='pending';
   if(!c.expenses)c.expenses=[];
   c.expenses.push(exp);
@@ -5011,6 +5059,7 @@ function taxYears(){
   return [...ys].filter(y=>/^\d{4}$/.test(y)&&y<=todayLocal().slice(0,4)).sort().reverse();
 }
 function defaultTaxYear(){const t=todayLocal();return Number(t.slice(5,7))<=4?String(Number(t.slice(0,4))-1):t.slice(0,4);}
+let D_noMeth=[];
 function taxData(y){
   const end=y+'-12-31',done=todayLocal()>end;
   const S=plMonthStats(y);
@@ -5032,14 +5081,19 @@ function taxData(y){
   const owed=sold.filter(c=>c.dealPayments&&c.dealPayments.length&&dealBalance(c)>0.005);
   add('owed',owed.length?'warn':'ok',owed.length?`${owed.length} sale${owed.length!==1?'s':''} not fully paid (${fmt(owed.reduce((s,c)=>s+dealBalance(c),0))} owed)`:'All sales are paid in full','Your CPA will ask about money still owed at year end.',owed);
   const noRc=vexp.filter(x=>!x.e.receipt&&!(isConsignCar(x.c)&&isConsignorExp(x.e)));
-  add('rcpt',noRc.length?'warn':'ok',noRc.length?`${noRc.length} car expense${noRc.length!==1?'s':''} without a receipt (${fmt(noRc.reduce((s,x)=>s+Number(x.e.amount||0),0))})`:'Every car expense has a receipt','Receipts back up your deductions if you are ever audited. Add them from each car page.',[...new Set(noRc.map(x=>x.c))]);
+  const sumX=a=>fmt(a.reduce((s,x)=>s+Number(x.e.amount||0),0));
+  const bankRc=noRc.filter(x=>BANK_METHODS.includes(x.e.method)),undoc=noRc.filter(x=>!BANK_METHODS.includes(x.e.method));
+  const noMeth=undoc.filter(x=>!x.e.method);
+  add('rcpt',undoc.length?'warn':'ok',undoc.length?`${undoc.length} car expense${undoc.length!==1?'s':''} with no receipt or payment record (${sumX(undoc)})`:'Every car expense has a receipt or a bank record',undoc.length?'Set how each was paid (Zelle, check, card…) or tap Add proof on the car page. Cash with no receipt is the hardest to back up.':'Receipts or bank payments back up your deductions if you are ever audited.',[...new Set(undoc.map(x=>x.c))]);
+  if(bankRc.length)add('bank','info',`${bankRc.length} paid by Zelle, check or card without a receipt (${sumX(bankRc)})`,'Your bank statement shows these payments. For bigger ones, add a screenshot or invoice so it also shows what it was for.',[]);
+  D_noMeth=noMeth;
   const noVend=biz.filter(e=>!(e.vendor||'').trim());
   add('bizv',noVend.length?'warn':'ok',noVend.length?`${noVend.length} business expense${noVend.length!==1?'s':''} with no vendor name`:'Every business expense has a vendor','Vendor names are needed for 1099s.',[]);
   add('1099',v1099.length?'info':'ok',v1099.length?`${v1099.length} vendor${v1099.length!==1?'s':''} paid $600 or more — check if they need a 1099`:'No vendors over $600','1099s are due by January 31. Corporations and card payments usually don\'t need one; ask your CPA.',[]);
   add('inv',noDate.length?'warn':'ok',noDate.length?`${noDate.length} car${noDate.length!==1?'s':''} in stock with no purchase date`:'Every car in stock has a purchase date','Purchase dates decide which year-end inventory a car belongs to.',noDate);
   const invCost=inv.reduce((s,c)=>s+allIn(c),0),invMine=inv.reduce((s,c)=>s+orionMoney(c),0);
   const mIn=moves.filter(m=>m.type==='in').reduce((s,m)=>s+Number(m.amount||0),0),mOut=moves.filter(m=>m.type!=='in').reduce((s,m)=>s+Number(m.amount||0),0);
-  return {y,end,done,S,sold,inv,biz,moves,vendors,v1099,vexp,months,checks,invCost,invMine,mIn,mOut};
+  return {y,end,done,S,sold,inv,biz,moves,vendors,v1099,vexp,months,checks,invCost,invMine,mIn,mOut,noMeth:D_noMeth};
 }
 function renderTax(){
   const ys=taxYears();if(!taxYear||!ys.includes(taxYear))taxYear=ys.includes(defaultTaxYear())?defaultTaxYear():ys[0];
@@ -5063,6 +5117,7 @@ function renderTax(){
           <span class="ic ic-${lvlIc[c.level]}"></span>
           <div style="flex:1;min-width:0"><div class="tax-check-title">${c.title}</div><div class="tax-check-sub">${c.detail}</div>
           ${c.items.length&&c.level!=='ok'?`<button class="tax-show" onclick="taxOpen['${c.id}']=!taxOpen['${c.id}'];renderTax()">${taxOpen[c.id]?'Hide':'Show'} cars</button>${taxOpen[c.id]?`<div class="tax-items">${c.items.slice(0,25).map(x=>`<button onclick="openVehiclePage('${x.id}','tax')">${esc(cname(x))} <span>${esc(x.stock||'')}</span></button>`).join('')}${c.items.length>25?`<div class="tax-check-sub">+${c.items.length-25} more</div>`:''}</div>`:''}`:''}
+          ${c.id==='rcpt'&&D.noMeth.length?`<button class="tax-show" style="margin-left:14px" onclick="bulkMarkZelle()">Mark ${D.noMeth.length} as paid with Zelle…</button>`:''}
           ${c.id==='1099'&&c.level==='info'?`<button class="tax-show" onclick="vendorYear='${taxYear}';nav('vendors',$('nb-vendors'))">Open 1099 / Vendors</button>`:''}
           </div></div>`).join('')}</div>
       </div>
@@ -5104,6 +5159,14 @@ function renderTax(){
         <tfoot><tr class="pl-tfoot"><td>Total</td><td>${S.n}</td><td>${fmt(S.rev)}</td><td>${fmt(S.gross)}</td><td>${fmt(S.overhead)}</td><td>${fmt(S.net)}</td></tr></tfoot></table></div>
       </div>
     </div>`;
+}
+function bulkMarkZelle(){
+  const list=taxData(taxYear).noMeth;if(!list.length)return;
+  customConfirm({title:`Mark ${list.length} expenses as paid with Zelle?`,
+    msg:`Only expenses with no receipt and no payment method set are changed (${fmt(list.reduce((s,x)=>s+Number(x.e.amount||0),0))} in ${taxYear}). Change any cash ones back on the car page.`,
+    icon:'check-circle',okLabel:'Mark as Zelle',okClass:'btn-dark',
+    onOk:()=>{list.forEach(x=>x.e.method='Zelle');save();renderTax();
+      undoToast(`${list.length} expenses marked as Zelle`,()=>{list.forEach(x=>{if(x.e.method==='Zelle')delete x.e.method;});save();renderTax();});}});
 }
 // CSV with Excel-safe text (no formula injection), UTF-8 BOM
 function csvOf(rows){
@@ -5208,8 +5271,8 @@ async function downloadTaxPackage(){
     files.push({name:pre+'Sales-'+y+'.csv',data:csvOf([['Date sold','Stock #','VIN','Year','Make','Model','Buyer','Deal type','Payment method','Sale price','Purchase price','Car expenses','Pack fee','Consignor share','Total cost','Profit','Still owed','Consignment','Consignor'],
       ...D.sold.map(c=>[c.soldDate||'',c.stock||'',c.vin||'',c.year||'',c.make||'',c.model||'',c.buyer||'',c.dealType||'',payMethods(c),Number(c.salePrice||0),Number(c.price||0),expTotal(c),Number(c.packFee||0),consignorAmount(c),allIn(c)+consignorAmount(c),profit(c),c.dealPayments&&c.dealPayments.length?Math.max(0,dealBalance(c)):0,isConsignCar(c)?'Yes':'No',isConsignCar(c)?consignorLabel(c):''])])});
     const yEnd=D.end;
-    files.push({name:pre+'Car-Expenses-'+y+'.csv',data:csvOf([['Stock #','VIN','Vehicle','Car status','Category','Vendor','Description','Amount','Paid by','Receipt file'],
-      ...D.vexp.map(({c,e})=>[c.stock||'',c.vin||'',cname(c),c.status==='Sold'&&c.soldDate&&c.soldDate<=yEnd?'Sold '+c.soldDate:'In stock at year end',e.category||'',e.vendor||'',e.desc||'',Number(e.amount||0),isConsignCar(c)&&isConsignorExp(e)?consignorLabel(c)+' (paid back at sale)':'Orion One',rcName.get(e)||(e.receipt?'(not included)':'none')])])});
+    files.push({name:pre+'Car-Expenses-'+y+'.csv',data:csvOf([['Stock #','VIN','Vehicle','Car status','Category','Vendor','Description','Amount','Paid by','Paid with','Receipt file'],
+      ...D.vexp.map(({c,e})=>[c.stock||'',c.vin||'',cname(c),c.status==='Sold'&&c.soldDate&&c.soldDate<=yEnd?'Sold '+c.soldDate:'In stock at year end',e.category||'',e.vendor||'',e.desc||'',Number(e.amount||0),isConsignCar(c)&&isConsignorExp(e)?consignorLabel(c)+' (paid back at sale)':'Orion One',e.method||'',rcName.get(e)||(e.receipt?'(not included)':'none')])])});
     files.push({name:pre+'Business-Expenses-'+y+'.csv',data:csvOf([['Date','Category','Vendor','Description','Amount','Recurring','Notes'],
       ...D.biz.map(e=>[e.date||'',e.cat||'',e.vendor||'',e.desc||'',Number(e.amount||0),e.auto||e.recurId?'Yes':'',e.notes||''])])});
     files.push({name:pre+'Inventory-Dec-31-'+y+'.csv',data:csvOf([['Stock #','VIN','Year','Make','Model','Purchase date','Source','Purchase price','Car expenses','Pack fee','Total cost','Orion One money','Consignment'],
